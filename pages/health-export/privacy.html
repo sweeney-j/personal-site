@@ -1,82 +1,155 @@
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Privacy Policy</title>
+    <title>Privacy Policy - Personal Health Data Exporter</title>
 </head>
 <body>
     <main>
         <h1>Privacy Policy</h1>
-        <p>Last updated: November 3, 2026</p>
+        <p><strong>Personal Health Data Exporter</strong></p>
+        <p>Effective date: November 3, 2026</p>
 
-        <h2>Overview</h2>
+        <h2>1. Overview</h2>
         <p>
-            Personal Health Data Exporter is a private application
-            developed and operated by Jed Sweeney for personal use.
-            This policy explains how the application accesses and
-            handles personal health information.
+            Personal Health Data Exporter ("the Application") is a locally
+            operated command-line application developed by Jed Sweeney.
+            It allows the application operator to retrieve and export
+            personal health and fitness information from Google Health
+            through the Google Health API.
+        </p>
+        <p>
+            The Application is intended for personal use, including
+            personal analysis and recordkeeping. It is not a publicly
+            hosted service and does not provide health data to other users.
         </p>
 
-        <h2>Information Accessed</h2>
+        <h2>2. Information Accessed</h2>
         <p>
-            The application accesses Google Health data through
-            Google's authorized APIs, based on the permissions
-            explicitly granted by the account owner.
+            When authorized by the user, the Application accesses Google
+            Health data through the Google Health API. Depending on the
+            permissions granted, this may include:
+        </p>
+        <ul>
+            <li>Physical activity and fitness information</li>
+            <li>Exercise-related information</li>
+            <li>Sleep information</li>
+            <li>Health metrics and measurements</li>
+        </ul>
+        <p>
+            The Application only accesses information permitted by the
+            OAuth permissions granted by the Google Account holder.
+            It uses read-only access to retrieve and export information.
         </p>
 
-        <p>
-            This information may include activity, exercise,
-            sleep, health measurements, and other data made
-            available through the authorized API scopes.
-        </p>
-
-        <h2>How Information Is Used</h2>
+        <h2>3. How Information Is Used</h2>
         <p>
             Retrieved information is used exclusively for personal
-            analysis, data export, and recordkeeping.
+            health and fitness analysis, data export, and recordkeeping.
+            The Application processes the information locally on the
+            computer where it is executed.
+        </p>
+        <p>
+            The Application does not use Google Health data for
+            advertising, marketing, profiling, creditworthiness
+            assessments, or any unrelated commercial purpose.
+            Google Health data is not used to train artificial
+            intelligence or machine learning models.
         </p>
 
-        <h2>Data Storage</h2>
+        <h2>4. Data Storage and Security</h2>
         <p>
-            Retrieved health information is stored
-            [DESCRIBE WHERE YOUR DATA IS STORED].
-            OAuth credentials are stored securely and are used
-            only to maintain authorized access to the Google APIs.
+            Health information retrieved by the Application is stored
+            in local files on the user's computer. OAuth credentials,
+            including refresh tokens used to maintain authorized access,
+            are also stored locally.
+        </p>
+        <p>
+            The Application does not operate a remote server or cloud
+            database and does not upload retrieved health information
+            to a developer-controlled server.
+        </p>
+        <p>
+            The information remains on the user's computer under the
+            user's control. Its security depends on the security
+            protections and access controls configured on that computer.
+            Users are responsible for protecting their device and
+            locally stored files from unauthorized access.
         </p>
 
-        <h2>Data Sharing</h2>
+        <h2>5. Sharing and Third-Party Services</h2>
         <p>
-            Personal health information is not sold or shared
-            with third parties for advertising or marketing.
-            Data is not made publicly available.
+            The Application does not sell, rent, or share health
+            information with advertisers, data brokers, or other
+            third parties.
+        </p>
+        <p>
+            Google is the provider of the Google Health API and Google
+            OAuth authentication services. The Application communicates
+            with Google's services to authenticate the user and retrieve
+            the information the user has authorized it to access.
+        </p>
+        <p>
+            The Application does not send retrieved health information
+            to any other third-party service.
         </p>
 
-        <h2>Data Retention and Deletion</h2>
+        <h2>6. Data Retention and Deletion</h2>
         <p>
-            Health data is retained for personal recordkeeping.
-            The account owner can delete locally stored exports
-            and revoke the application's Google authorization
-            at any time through their Google Account settings.
+            Exported health information and OAuth credentials remain
+            stored locally until the user deletes them.
+            The Application does not maintain a separate remote copy
+            of this information.
+        </p>
+        <p>
+            Users can delete exported files and locally stored OAuth
+            credentials directly from their computer. Users can also
+            revoke the Application's access through their Google Account
+            security settings.
+        </p>
+            Revoking access prevents the Application from making
+            further authorized requests to Google Health. It does not
+            automatically delete files previously exported to the
+            user's computer.
         </p>
 
-        <h2>Google API Services</h2>
+        <h2>7. User Control</h2>
         <p>
-            The application's use and transfer of information
-            received from Google APIs complies with the
-            Google API Services User Data Policy, including
-            its Limited Use requirements.
+            Users choose whether to authorize the Application through
+            Google's OAuth consent process and which requested
+            permissions to grant. The Application does not begin
+            retrieving health information before authorization.
+        </p>
+        <p>
+            Users may revoke authorization at any time through their
+            Google Account.
         </p>
 
-        <h2>Contact</h2>
+        <h2>8. Google Health API Limited Use Disclosure</h2>
         <p>
-            Questions about this policy can be directed to
-            the website owner through the contact information
-            available at
-            <a href="https://www.jedsweeney.com">
-                www.jedsweeney.com
-            </a>.
+            The use of information received from Google Health API
+            and/or Developer Tools will adhere to the
+            <a href="https://developers.google.com/health/policies/health-api-developer-user-data-policy">
+                Google Health API Developer and User Data Policy
+            </a>,
+            including the Limited Use requirements.
+        </p>
+
+        <h2>9. Changes to This Policy</h2>
+        <p>
+            This Privacy Policy may be updated if the Application's
+            functionality or data practices change. The current version
+            will be published on this page.
+        </p>
+
+        <h2>10. Contact</h2>
+        <p>
+            Questions about this Privacy Policy can be directed to:
+            [INSERT CONTACT EMAIL]
         </p>
     </main>
 </body>
 </html>
+```
