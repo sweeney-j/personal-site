@@ -25,32 +25,27 @@
     transform-origin: 0 0;
 }
 
-/* Keep the text readable where it passes over the scene: a soft light backdrop
-   behind the text that fades out at the sides and just below the last line. */
+/* Keep the text readable: the scene fades out behind the text column (620px wide),
+   so only the margins show decorations. Done with a page-colored layer on top of the
+   scene rather than a mask on it: masking the scene's opaque background shows
+   1-level rounding hairlines at the edges of the fade. */
+.ev-scene::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to right,
+        transparent calc(50% - 400px), var(--background) calc(50% - 326px),
+        var(--background) calc(50% + 326px), transparent calc(50% + 400px));
+}
+
 .content {
     position: relative;
     padding-bottom: 35vh;
 }
 
-.content::before {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    top: 0;
-    bottom: calc(35vh - 64px);
-    left: -64px;
-    right: -64px;
-    background: linear-gradient(to right,
-        transparent, var(--background) 64px,
-        var(--background) calc(100% - 64px), transparent);
-    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 96px), transparent);
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 96px), transparent);
-}
-
 /* Not enough room beside the text on small screens. */
 @media (max-width: 1000px) {
-    .ev-scene,
-    .content::before {
+    .ev-scene {
         display: none;
     }
 

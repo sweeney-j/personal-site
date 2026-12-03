@@ -2,53 +2,96 @@
 //
 // Uses the classic "Doom fire" spread: every frame, each cell's heat moves one row up,
 // shifted randomly left/right and randomly cooled. That randomness is what breaks the
-// heat into separate, flickering flame tongues. Heat is fed in along the bottom edge
-// (hottest at the left) and up the left wall, so the flames pool in the bottom-left
-// corner, climb the wall, and lick up and out to the right.
+// heat into separate, flickering flame tongues.
+//
+// The fire flares up at the launch (window.evLaunched, see scripts/transitions.js),
+// burns for a moment, then slows down and freezes, so nothing keeps moving while you read.
 //
 // Options (data attributes):
 //   data-cols / data-rows   grid size (default 160 x 77)
+//   data-source             "corner": hottest under the nozzle, with a weaker glow in the
+//                           bottom-left corner that also climbs the left edge.
+//                           "plume": a narrow hot core under the nozzle with a wide, weaker
+//                           base; near the ground the flames spread out sideways.
+//                           (default "corner")
+//   data-nozzle             where the exhaust hits, 0..1 across the box (default 0.30)
+//   data-nozzle-from        CSS selector; if set, the nozzle is the horizontal center of
+//                           that element (keeps the fire under a rocket at any screen size)
+//   data-burn               ms of full-speed burning after the launch (default 1000)
+//   data-settle             ms over which it slows to a stop after that (default 1800)
 
 (function () {
-    const RAMP = " .,:;-~=+*xoO#%@";
+    // Upright glyphs only, so the flames read as rising rather than as diagonal noise.
+    const RAMP = " .'`^:;!i|l)(1{}*xo#%@";
     const MAX = 48;                                    // hottest heat value
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const launched = window.evLaunched || Promise.resolve();
 
     document.querySelectorAll('pre[data-ascii-fire]').forEach((pre) => {
         const W = Number(pre.dataset.cols) || 160;
         const H = Number(pre.dataset.rows) || 77;
+        const source = pre.dataset.source || 'corner';
+        const burn = pre.dataset.burn ? Number(pre.dataset.burn) : 1000;
+        const settle = pre.dataset.settle ? Number(pre.dataset.settle) : 1800;
         const heat = new Float32Array(W * H);
+        // Cooling per row is scaled so the flames reach the same fraction of the box
+        // whatever the row count (tuned at 77 rows).
+        const coolScale = 3.2 * 77 / H;
         let t = 0;
+        let flare = 1;                                 // extra heat right at launch
+
+        let nozzle = pre.dataset.nozzle ? Number(pre.dataset.nozzle) : 0.30;
+        const nozzleEl = pre.dataset.nozzleFrom && document.querySelector(pre.dataset.nozzleFrom);
+        if (nozzleEl) {
+            const box = pre.parentElement.getBoundingClientRect();
+            const r = nozzleEl.getBoundingClientRect();
+            nozzle = (r.left + r.width / 2 - box.left) / box.width;
+        }
+        const nozzleX = nozzle * W;
 
         // Source strength along the bottom (by column) and up the left wall (by row).
-        const bottom = Array.from({ length: W }, (_, x) => Math.exp(-Math.pow(x / (W * 0.42), 2)));
-        const wall = Array.from({ length: H }, (_, y) => Math.max(0, 1 - Math.pow((H - 1 - y) / (H * 0.55), 1.5)));
+        const bottom = Array.from({ length: W }, (_, x) => {
+            const d = x / W;
+            if (source === 'plume') {
+                return Math.exp(-Math.pow((d - nozzle) / 0.06, 2))
+                     + 0.5 * Math.exp(-Math.pow((d - nozzle) / 0.30, 2));
+            }
+            return Math.exp(-Math.pow((d - nozzle) / 0.10, 2))
+                 + 0.35 * Math.exp(-Math.pow(d / 0.35, 2));
+        });
+        const wall = Array.from({ length: H }, (_, y) =>
+            source === 'corner' ? 0.4 * Math.max(0, 1 - Math.pow((H - 1 - y) / (H * 0.3), 1.5)) : 0);
 
         function feed() {
             t += 1;
-            const pulse = 0.88 + 0.12 * Math.sin(t * 0.09) * Math.sin(t * 0.037);   // the fire "breathes"
+            const pulse = (0.88 + 0.12 * Math.sin(t * 0.09) * Math.sin(t * 0.037)) * flare;
             for (let x = 0; x < W; x++) {
                 // Slowly moving hot spots along the base: these become separate flame tongues.
                 const tongues = 0.55 + 0.45 * Math.sin(x * 0.33 + t * 0.12 + 2 * Math.sin(x * 0.11 - t * 0.04));
-                heat[(H - 1) * W + x] = MAX * bottom[x] * pulse * tongues * (0.85 + Math.random() * 0.15);
+                heat[(H - 1) * W + x] = Math.min(MAX, MAX * bottom[x] * pulse * tongues * (0.85 + Math.random() * 0.15));
             }
             for (let y = 0; y < H; y++) {
-                const v = MAX * wall[y] * pulse * (0.6 + Math.random() * 0.4);
+                const v = Math.min(MAX, MAX * wall[y] * pulse * (0.6 + Math.random() * 0.4));
                 if (v > heat[y * W]) heat[y * W] = v;
             }
         }
 
         function step() {
             feed();
+            const ground = H * 0.75;
             for (let x = 0; x < W; x++) {
+                const away = x < nozzleX ? -1 : 1;
                 for (let y = 1; y < H; y++) {
-                    const src = y * W + x;
-                    const v = heat[src];
-                    const r = (Math.random() * 4) | 0;
-                    // Random sideways shift, slightly biased right (the exhaust pushes the flames).
-                    const dx = r === 0 ? -1 : r === 3 ? 1 : (Math.random() < 0.6 ? 0 : 1);
+                    const v = heat[y * W + x];
+                    let dx;
+                    if (source === 'plume' && y > ground && Math.random() < 0.5) {
+                        dx = away;                     // near the ground: pushed out from under the nozzle
+                    } else {
+                        const r = (Math.random() * 4) | 0;
+                        dx = r === 0 ? -1 : r === 3 ? 1 : 0;
+                    }
                     const nx = Math.min(W - 1, Math.max(0, x + dx));
-                    const cool = Math.random() < 0.55 ? (Math.random() * 1.6) : 0;
+                    const cool = Math.random() < 0.6 ? Math.random() * coolScale : 0;
                     heat[(y - 1) * W + nx] = v > cool ? v - cool : 0;
                 }
             }
@@ -69,21 +112,39 @@
             pre.textContent = lines.join('\n');
         }
 
-        // Warm up so the corner is already burning on first paint.
+        // Warm up so the fire is already burning on first paint.
         for (let i = 0; i < H * 2; i++) step();
+
+        if (reduceMotion) {
+            render();
+            if (window.fitAscii) window.fitAscii(pre);
+            return;
+        }
+
+        flare = 1.35;
         render();
         if (window.fitAscii) window.fitAscii(pre);
 
-        if (reduceMotion) return;
-        let last = 0;
-        function loop(now) {
-            if (now - last > 50) {                     // ~20 fps is plenty for ASCII
-                step();
-                render();
-                last = now;
+        // Held on the first frame until the launch (after the page transition).
+        launched.then(() => {
+            const start = performance.now();
+            let last = 0;
+            function loop(now) {
+                const elapsed = now - start;
+                // Launch flare decays over the first second.
+                flare = 1 + 0.35 * Math.exp(-elapsed / 500);
+                // Full speed while burning, then frames get further apart until it stops.
+                const p = Math.max(0, (elapsed - burn) / settle);
+                if (p >= 1) return;                    // frozen on the last frame
+                const interval = 50 + 600 * p * p;
+                if (now - last > interval) {
+                    step();
+                    render();
+                    last = now;
+                }
+                requestAnimationFrame(loop);
             }
             requestAnimationFrame(loop);
-        }
-        requestAnimationFrame(loop);
+        });
     });
 })();

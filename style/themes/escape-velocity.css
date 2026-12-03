@@ -40,3 +40,13 @@
     -webkit-mask-image: linear-gradient(to right, #000 35%, transparent 95%);
     mask-image: linear-gradient(to right, #000 35%, transparent 95%);
 }
+
+/* The ASCII-to-real transition happens behind the text column, so only dim it
+   there (instead of hiding it like the other scenes) to keep it visible. */
+.ev-scene--see-through::after {
+    background: linear-gradient(to right,
+        transparent calc(50% - 400px),
+        color-mix(in srgb, var(--background) 82%, transparent) calc(50% - 326px),
+        color-mix(in srgb, var(--background) 82%, transparent) calc(50% + 326px),
+        transparent calc(50% + 400px));
+}

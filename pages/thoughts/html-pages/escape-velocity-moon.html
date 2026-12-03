@@ -11,14 +11,14 @@
 </head>
 <body>
     <!-- Theme: escape-velocity-moon. A smaller ASCII rocket climbs toward the top right,
-         its exhaust feeding an animated ASCII fire that fills the bottom-left corner.
-         Its destination, a real photo of the moon, sits in the top right. -->
+         its exhaust feeding an animated ASCII fire in the bottom-left corner.
+         Its destination, a real photo of the moon, sits in the right margin. -->
     <link href="/style/themes/scene-base.css" rel="stylesheet">
     <link href="/style/themes/escape-velocity-moon.css" rel="stylesheet">
     <div class="ev-scene" aria-hidden="true">
         <div class="ev-moon"></div>
+        <div class="ev-corner-fire"><pre data-ascii-fire data-cols="160" data-rows="77" data-nozzle="0.30" data-settle="2200"></pre></div>
         <div class="ev-tilted-rocket"><pre data-ascii-src="/assets/escape-velocity/rocket.txt"></pre></div>
-        <div class="ev-corner-fire"><pre data-ascii-fire data-cols="160" data-rows="77"></pre></div>
     </div>
     <script src="/scripts/fit-ascii.js" defer></script>
     <script src="/scripts/ascii-fire.js" defer></script>

@@ -4,10 +4,13 @@
 .ev-scene {
     /* Rocket length: as big as fits in the left margin without reaching the text. */
     --rocket-h: min(52vh, calc((50vw - 420px) * 1.7));
+    /* Launch timing; the fire (data-burn + data-settle in the theme HTML) adds up to the same. */
+    --launch: 3.2s;
 }
 
 /* Same ASCII rocket art, smaller and tilted toward the moon. It pivots around the
-   bottom of its exhaust, which sits down in the burning corner. */
+   bottom of its exhaust, which sits down in the burning corner. Drawn above the fire;
+   the exhaust end fades out into it. */
 .ev-tilted-rocket {
     position: absolute;
     bottom: -2vh;
@@ -15,34 +18,65 @@
     height: var(--rocket-h);
     aspect-ratio: 230 / 1376;
     transform-origin: 50% 100%;
-    transform: rotate(32deg);
-    -webkit-mask-image: linear-gradient(to top, transparent, #000 18%);
-    mask-image: linear-gradient(to top, transparent, #000 18%);
+    /* Waits low in the corner until the art is scaled (.is-ready) and the page
+       transition is over (.is-launched, scripts/transitions.js). */
+    transform: rotate(32deg) translateY(45%);
+    -webkit-mask-image: linear-gradient(to top, transparent 2%, #000 12%);
+    mask-image: linear-gradient(to top, transparent 2%, #000 12%);
 }
 
-/* Animated ASCII fire (scripts/ascii-fire.js) filling the bottom-left corner.
-   Box aspect matches the 160 x 77 character grid. */
+.is-ready.is-launched .ev-tilted-rocket {
+    animation: ev-launch var(--launch) both;
+}
+
+/* Launch: climbs along its own axis, speeding up for the first second, then slowly
+   coasts to a stop. After this nothing on the page moves. */
+@keyframes ev-launch {
+    0% {
+        transform: rotate(32deg) translateY(45%);
+        animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.45);
+    }
+    30% {
+        transform: rotate(32deg) translateY(30%);
+        animation-timing-function: cubic-bezier(0.1, 0.55, 0.25, 1);
+    }
+    100% {
+        transform: rotate(32deg) translateY(0);
+    }
+}
+
+/* Animated ASCII fire (scripts/ascii-fire.js) in the bottom-left corner, hottest under
+   the rocket's nozzle. Box aspect matches the 160 x 77 character grid. */
 .ev-corner-fire {
     position: absolute;
     bottom: 0;
     left: 0;
-    width: min(36vw, 58vh);
+    width: min(30vw, 50vh);
     aspect-ratio: 518 / 414;
-    -webkit-mask-image: radial-gradient(ellipse 100% 100% at 0% 100%, #000 60%, transparent 100%);
-    mask-image: radial-gradient(ellipse 100% 100% at 0% 100%, #000 60%, transparent 100%);
+    opacity: 0.55;
+    -webkit-mask-image: radial-gradient(ellipse 100% 100% at 20% 100%, #000 45%, transparent 85%);
+    mask-image: radial-gradient(ellipse 100% 100% at 20% 100%, #000 45%, transparent 85%);
 }
 
-.ev-corner-fire pre {
-    font-weight: bold;
-}
-
-/* Real moon photo in the top third of the right margin. */
+/* Real moon photo, faint, lower in the right margin, a third of it past the edge.
+   The radial mask gives it a soft edge instead of a hard circle. */
 .ev-moon {
+    --size: min(30vh, 22vw);
     position: absolute;
-    top: 7vh;
-    right: 6vw;
-    width: min(26vh, calc(50vw - 310px - 12vw));
+    top: 18vh;
+    right: calc(var(--size) / -3);
+    width: var(--size);
     aspect-ratio: 1;
-    border-radius: 50%;
     background: url('/assets/escape-velocity/moon.jpg') center / 103% no-repeat;
+    -webkit-mask-image: radial-gradient(circle, #000 69%, transparent 71%);
+    mask-image: radial-gradient(circle, #000 69%, transparent 71%);
+    opacity: 0.3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ev-tilted-rocket,
+    .is-ready.is-launched .ev-tilted-rocket {
+        transform: rotate(32deg);
+        animation: none;
+    }
 }

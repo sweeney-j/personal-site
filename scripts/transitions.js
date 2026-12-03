@@ -4,6 +4,11 @@
 // slides the current page up and out while the next one rises from below, as if you
 // scrolled down to it; going back slides the other way. The animations themselves are
 // in style/home.css. Browsers without View Transitions just navigate normally.
+//
+// It also signals when the page has settled, for post-theme animations ("the launch"):
+// right away on a normal load, or once the transition has finished. It adds .is-launched
+// to <html> (CSS animations key on it) and resolves window.evLaunched (used by
+// scripts/ascii-fire.js). This has to run in <head> so it never misses pagereveal.
 
 (function () {
     function depth(url) {
@@ -13,8 +18,21 @@
         return 2;
     }
 
+    let launch;
+    window.evLaunched = new Promise((resolve) => {
+        launch = () => {
+            document.documentElement.classList.add('is-launched');
+            resolve();
+        };
+    });
+    if (!('onpagereveal' in window)) launch();
+
     window.addEventListener('pagereveal', (event) => {
-        if (!event.viewTransition) return;
+        if (!event.viewTransition) {
+            launch();
+            return;
+        }
+        event.viewTransition.finished.then(launch, launch);
         const from = window.navigation && navigation.activation && navigation.activation.from;
         if (!from || !from.url) return;  // default direction ("up") applies
         if (depth(location.href) < depth(from.url)) {

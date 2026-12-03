@@ -22,7 +22,11 @@
         fetch(pre.dataset.asciiSrc)
             .then((res) => res.text())
             .then((text) => { pre.textContent = text; })
-    )).then(fitAll);
+    )).then(() => {
+        fitAll();
+        // Scene animations wait for this, so they never start on unscaled text.
+        document.documentElement.classList.add('is-ready');
+    });
 
     window.addEventListener('resize', fitAll);
 })();
