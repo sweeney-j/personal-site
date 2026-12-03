@@ -1,0 +1,46 @@
+name: Build posts
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'pages/thoughts/markdown-pages/**'
+      - 'pages/thoughts/html-pages/base-page.html'
+      - '.github/scripts/build-posts.js'
+      - '.github/workflows/build-posts.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-posts
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install marked
+        run: npm install --no-save --no-package-lock marked@15
+
+      - name: Build posts
+        run: node .github/scripts/build-posts.js
+
+      - name: Commit generated files
+        run: |
+          git add pages/thoughts/html-pages configuration/notes.json
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Build posts"
+          git push
