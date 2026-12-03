@@ -6,6 +6,7 @@ on:
     paths:
       - 'pages/thoughts/markdown-pages/**'
       - 'pages/thoughts/html-pages/base-page.html'
+      - 'pages/thoughts/themes/**'
       - '.github/scripts/build-posts.js'
       - '.github/workflows/build-posts.yml'
   workflow_dispatch:

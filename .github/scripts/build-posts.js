@@ -1,9 +1,13 @@
 // Builds the "Thoughts" posts. Run by .github/workflows/build-posts.yml.
 //
 // For every markdown file in pages/thoughts/markdown-pages/ it:
-//   1. reads the front-matter (title, description, date),
+//   1. reads the front-matter (title, description, date, and optionally theme / draft),
 //   2. renders the body into pages/thoughts/html-pages/<name>.html using base-page.html,
 // and then rewrites configuration/notes.json with all posts, newest first.
+//
+// Optional front-matter:
+//   theme: <name>   inserts pages/thoughts/themes/<name>.html into the page (decorations)
+//   draft: true     page is built (reachable by URL) but left out of the post list
 //
 // Everything is regenerated on each run, so edits and deletions are picked up too.
 
@@ -14,8 +18,26 @@ const { marked } = require('marked');
 const root = path.join(__dirname, '..', '..');
 const markdownDir = path.join(root, 'pages', 'thoughts', 'markdown-pages');
 const htmlDir = path.join(root, 'pages', 'thoughts', 'html-pages');
+const themesDir = path.join(root, 'pages', 'thoughts', 'themes');
 const templatePath = path.join(htmlDir, 'base-page.html');
 const jsonPath = path.join(root, 'configuration', 'notes.json');
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+                'August', 'September', 'October', 'November', 'December'];
+
+function formatDate(isoDate) {
+    const [year, month, day] = isoDate.split('-').map(Number);
+    return `${MONTHS[month - 1]} ${day}, ${year}`;
+}
+
+function loadTheme(theme, file) {
+    if (!theme) return '';
+    const themePath = path.join(themesDir, `${theme}.html`);
+    if (!fs.existsSync(themePath)) {
+        throw new Error(`${file}: theme "${theme}" not found (expected pages/thoughts/themes/${theme}.html)`);
+    }
+    return fs.readFileSync(themePath, 'utf8');
+}
 
 const REQUIRED_FIELDS = ['title', 'description', 'date'];
 
@@ -67,12 +89,20 @@ function main() {
             const { data, body } = parseFrontMatter(source, file);
 
             const page = template
-                .replace('__TITLE__', () => escapeHtml(data.title))
+                .replaceAll('__TITLE__', () => escapeHtml(data.title))
+                .replace('__DESCRIPTION__', () => escapeHtml(data.description))
+                .replace('__DATE__', () => formatDate(data.date))
+                .replace('__THEME__', () => loadTheme(data.theme, file))
                 .replace('__PLACEHOLDER__', () => marked.parse(body));
             fs.writeFileSync(path.join(htmlDir, `${name}.html`), page);
 
+            if (data.draft === 'true') {
+                console.log(`Draft (not listed): ${name}`);
+                return null;
+            }
             return { title: data.title, description: data.description, date: data.date, name };
         })
+        .filter(Boolean)
         .sort((a, b) => b.date.localeCompare(a.date));
 
     fs.writeFileSync(jsonPath, JSON.stringify({ posts }, null, 2) + '\n');

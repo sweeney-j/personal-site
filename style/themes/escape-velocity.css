@@ -1,0 +1,99 @@
+/* Theme: escape-velocity (see pages/thoughts/themes/escape-velocity.html) */
+
+.ev-scene {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    /* The scene is its own stacking context, so it needs the page color
+       behind it for the photo's mix-blend-mode: multiply to work. */
+    background: var(--background);
+}
+
+/* ASCII is rendered at a normal font size, then scaled down to fit its box by
+   scripts/fit-ascii.js. This avoids browser minimum-font-size limits. */
+.ev-scene pre {
+    position: absolute;
+    top: 0;
+    left: 0;
+    margin: 0;
+    font: 10px/10px "Courier New", Courier, monospace;
+    color: var(--text);
+    white-space: pre;
+    transform-origin: 0 0;
+}
+
+/* Rocket + exhaust column: full screen height, aspect ratio of the source art. */
+.ev-rocket {
+    position: absolute;
+    bottom: 0;
+    left: 3vw;
+    height: 100vh;
+    aspect-ratio: 230 / 1376;
+}
+
+/* Fire band along the bottom, starting under the exhaust and running to the right edge. */
+.ev-fire {
+    position: absolute;
+    bottom: 0;
+    left: calc(3vw + 4vh);
+    right: 0;
+    aspect-ratio: 1336 / 362;
+}
+
+/* Real (photographic) fire fades in from left to right... */
+.ev-fire-real {
+    position: absolute;
+    inset: 0;
+    background: url('/assets/escape-velocity/fire.jpg') left bottom / 100% 100% no-repeat;
+    mix-blend-mode: multiply;
+    -webkit-mask-image: linear-gradient(to right, transparent 15%, #000 55%);
+    mask-image: linear-gradient(to right, transparent 15%, #000 55%);
+}
+
+/* ...while the ASCII version of the same fire fades out. It covers the left 800px
+   of the 1336px source image, so it lines up with the photo underneath. */
+.ev-fire-ascii {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: calc(800 / 1336 * 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 35%, transparent 95%);
+    mask-image: linear-gradient(to right, #000 35%, transparent 95%);
+}
+
+/* Keep the text readable where it passes over the scene: a soft light backdrop
+   behind the text that fades out at the sides and just below the last line. */
+.content {
+    position: relative;
+    padding-bottom: 35vh;
+}
+
+.content::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    bottom: calc(35vh - 64px);
+    left: -64px;
+    right: -64px;
+    background: linear-gradient(to right,
+        transparent, var(--background) 64px,
+        var(--background) calc(100% - 64px), transparent);
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 96px), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 96px), transparent);
+}
+
+/* Not enough room beside the text on small screens. */
+@media (max-width: 1000px) {
+    .ev-scene,
+    .content::before {
+        display: none;
+    }
+
+    .content {
+        padding-bottom: 56px;
+    }
+}
