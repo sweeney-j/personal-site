@@ -64,3 +64,82 @@ hr {
     margin: 40px 0;
 }
 
+
+/* Home page: just the intro, centered in the screen, with a footer link to Thoughts. */
+
+body.home {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+.home-intro {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: 0;
+}
+
+.home-intro p {
+    margin: 0;
+    font-size: 22px;
+    line-height: 1.5;
+}
+
+.home-footer {
+    width: 100%;
+    padding: 24px 0 32px;
+    font-size: 15px;
+}
+
+.home-footer a {
+    color: var(--muted);
+    text-decoration: none;
+}
+
+.home-footer a:hover {
+    color: var(--text);
+}
+
+/* Page transitions (see scripts/transitions.js): the old page slides up and out while
+   the new one rises from below, like scrolling down to it. "back" reverses it. */
+
+@view-transition {
+    navigation: auto;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 700ms;
+    animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+    animation-fill-mode: both;
+}
+
+::view-transition-old(root) {
+    animation-name: slide-out-up;
+}
+
+::view-transition-new(root) {
+    animation-name: slide-in-up;
+}
+
+html:active-view-transition-type(back)::view-transition-old(root) {
+    animation-name: slide-out-down;
+}
+
+html:active-view-transition-type(back)::view-transition-new(root) {
+    animation-name: slide-in-down;
+}
+
+@keyframes slide-out-up   { to   { transform: translateY(-100%); } }
+@keyframes slide-in-up    { from { transform: translateY(100%); } }
+@keyframes slide-out-down { to   { transform: translateY(100%); } }
+@keyframes slide-in-down  { from { transform: translateY(-100%); } }
+
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+        animation: none;
+    }
+}
