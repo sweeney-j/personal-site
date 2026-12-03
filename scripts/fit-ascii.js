@@ -1,21 +1,23 @@
 // Loads ASCII art into <pre data-ascii-src="..."> elements and scales each one so it
 // exactly fills its parent box (used by post themes, e.g. escape-velocity).
+// Also exposes window.fitAscii(pre) for scripts that generate ASCII themselves.
 
 (function () {
-    const pres = Array.from(document.querySelectorAll('pre[data-ascii-src]'));
-
     function fit(pre) {
-        const box = pre.parentElement.getBoundingClientRect();
+        const box = pre.parentElement;
         pre.style.transform = 'none';
-        const sx = box.width / pre.scrollWidth;
-        const sy = box.height / pre.scrollHeight;
+        const sx = box.clientWidth / pre.scrollWidth;
+        const sy = box.clientHeight / pre.scrollHeight;
         pre.style.transform = `scale(${sx}, ${sy})`;
     }
 
     function fitAll() {
-        pres.forEach((pre) => pre.textContent && fit(pre));
+        document.querySelectorAll('.ev-scene pre').forEach((pre) => pre.textContent && fit(pre));
     }
 
+    window.fitAscii = fit;
+
+    const pres = Array.from(document.querySelectorAll('pre[data-ascii-src]'));
     Promise.all(pres.map((pre) =>
         fetch(pre.dataset.asciiSrc)
             .then((res) => res.text())

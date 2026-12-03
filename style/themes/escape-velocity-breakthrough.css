@@ -1,0 +1,46 @@
+/* Theme: escape-velocity-breakthrough (see pages/thoughts/themes/escape-velocity-breakthrough.html).
+   Shared scene styles live in scene-base.css.
+
+   Everything inside .ev-rocket uses the rocket art's own frame (230 x 1376 source px),
+   so the ASCII rocket, the barrier and the real photo stay aligned at any screen size.
+   The crack is at (115, 300) in that frame: about 2/3 of the way up the ship. */
+
+.ev-rocket {
+    position: absolute;
+    bottom: 0;
+    left: 3vw;
+    height: 100vh;
+    aspect-ratio: 230 / 1376;
+}
+
+/* ASCII barrier + cracks + shards: 712 x 321 source px, centered on the crack. */
+.ev-barrier {
+    position: absolute;
+    width: calc(712 / 1376 * 100vh);
+    height: calc(321 / 1376 * 100vh);
+    left: calc(50% - 356 / 1376 * 100vh);
+    top: calc(300 / 1376 * 100vh - 160.5 / 1376 * 100vh);
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 80%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 12%, #000 80%, transparent);
+}
+
+/* Real photo of the upper rocket, visible through the jagged hole above the crack.
+   The PNG is the top part of the frame (down to just below the crack), full frame width. */
+.ev-real {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: auto;
+}
+
+/* All-ASCII fire band along the bottom (same footprint as the original theme). */
+.ev-fire {
+    position: absolute;
+    bottom: 0;
+    left: calc(3vw + 4vh);
+    right: 0;
+    aspect-ratio: 1336 / 362;
+    -webkit-mask-image: linear-gradient(to right, #000 85%, transparent);
+    mask-image: linear-gradient(to right, #000 85%, transparent);
+}

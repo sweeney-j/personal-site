@@ -1,0 +1,60 @@
+/* Shared styles for full-screen post decorations ("scenes").
+   Used by the escape-velocity* themes in pages/thoughts/themes/. */
+
+.ev-scene {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    /* The scene is its own stacking context, so it needs the page color
+       behind it for any mix-blend-mode inside it to work. */
+    background: var(--background);
+}
+
+/* ASCII is rendered at a normal font size, then scaled down to fit its box by
+   scripts/fit-ascii.js. This avoids browser minimum-font-size limits. */
+.ev-scene pre {
+    position: absolute;
+    top: 0;
+    left: 0;
+    margin: 0;
+    font: 10px/10px "Courier New", Courier, monospace;
+    color: var(--text);
+    white-space: pre;
+    transform-origin: 0 0;
+}
+
+/* Keep the text readable where it passes over the scene: a soft light backdrop
+   behind the text that fades out at the sides and just below the last line. */
+.content {
+    position: relative;
+    padding-bottom: 35vh;
+}
+
+.content::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    bottom: calc(35vh - 64px);
+    left: -64px;
+    right: -64px;
+    background: linear-gradient(to right,
+        transparent, var(--background) 64px,
+        var(--background) calc(100% - 64px), transparent);
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 96px), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 96px), transparent);
+}
+
+/* Not enough room beside the text on small screens. */
+@media (max-width: 1000px) {
+    .ev-scene,
+    .content::before {
+        display: none;
+    }
+
+    .content {
+        padding-bottom: 56px;
+    }
+}

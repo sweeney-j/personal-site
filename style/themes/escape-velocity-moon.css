@@ -1,0 +1,48 @@
+/* Theme: escape-velocity-moon (see pages/thoughts/themes/escape-velocity-moon.html).
+   Shared scene styles live in scene-base.css. */
+
+.ev-scene {
+    /* Rocket length: as big as fits in the left margin without reaching the text. */
+    --rocket-h: min(52vh, calc((50vw - 420px) * 1.7));
+}
+
+/* Same ASCII rocket art, smaller and tilted toward the moon. It pivots around the
+   bottom of its exhaust, which sits down in the burning corner. */
+.ev-tilted-rocket {
+    position: absolute;
+    bottom: -2vh;
+    left: calc(6vw - var(--rocket-h) * 115 / 1376);
+    height: var(--rocket-h);
+    aspect-ratio: 230 / 1376;
+    transform-origin: 50% 100%;
+    transform: rotate(32deg);
+    -webkit-mask-image: linear-gradient(to top, transparent, #000 18%);
+    mask-image: linear-gradient(to top, transparent, #000 18%);
+}
+
+/* Animated ASCII fire (scripts/ascii-fire.js) filling the bottom-left corner.
+   Box aspect matches the 160 x 77 character grid. */
+.ev-corner-fire {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: min(36vw, 58vh);
+    aspect-ratio: 518 / 414;
+    -webkit-mask-image: radial-gradient(ellipse 100% 100% at 0% 100%, #000 60%, transparent 100%);
+    mask-image: radial-gradient(ellipse 100% 100% at 0% 100%, #000 60%, transparent 100%);
+}
+
+.ev-corner-fire pre {
+    font-weight: bold;
+}
+
+/* Real moon photo in the top third of the right margin. */
+.ev-moon {
+    position: absolute;
+    top: 7vh;
+    right: 6vw;
+    width: min(26vh, calc(50vw - 310px - 12vw));
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: url('/assets/escape-velocity/moon.jpg') center / 103% no-repeat;
+}
