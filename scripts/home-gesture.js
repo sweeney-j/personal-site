@@ -348,6 +348,7 @@
     let wheelAcc = 0;
     let wheelTimer = 0;
 
+    const WHEEL_THRESHOLD = 8;
     const WHEEL_QUIET = 300;
     const DISARM_MAX = 1500;
     let wheelDisarmed = false;
@@ -366,14 +367,20 @@
     }
 
     addEventListener('wheel', (event) => {
-        if (wheelDisarmed) {
-            clearTimeout(disarmTimer);
-            disarmTimer = setTimeout(() => { wheelDisarmed = false; }, WHEEL_QUIET);
-            return;
-        }
-        if (event.ctrlKey || blocked()) return;
+        if (event.ctrlKey) return;
         if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
         const d = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1);
+        if (wheelDisarmed) {
+            if (d > 0) {
+                clearTimeout(disarmTimer);
+                disarmTimer = setTimeout(() => { wheelDisarmed = false; }, WHEEL_QUIET);
+            } else if (d < 0) {
+                clearTimeout(disarmTimer);
+                wheelDisarmed = false;
+            }
+            return;
+        }
+        if (blocked()) return;
         if (d <= 0) {
             if (wheelAcc) wheelReset();
             return;
@@ -382,12 +389,11 @@
         stack.classList.remove('is-settling');
         wheelAcc += d;
         clearTimeout(wheelTimer);
-        if (wheelAcc >= 120) {
+        if (wheelAcc >= WHEEL_THRESHOLD) {
             go(false);
             return;
         }
         wheelTimer = setTimeout(wheelReset, 180);
-        render(-Math.min(wheelAcc * 0.35, 48), Math.min(wheelAcc / 120, 1));
     }, on({ passive: true }));
 
     // ---- Keyboard ----
@@ -438,11 +444,7 @@
     }
 
     const entry = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
-    if (window.__spaNavKind === 'pop') {
-        disarmWheel(DISARM_MAX);
-    } else if (window.__spaNavKind === 'push') {
-        disarmWheel(400);
-    } else if (entry && entry.type === 'back_forward') {
+    if (window.__spaNavKind === 'pop' || (entry && entry.type === 'back_forward')) {
         disarmWheel(DISARM_MAX);
     }
 
