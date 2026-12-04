@@ -17,6 +17,8 @@
     const TARGET = '/';
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const isAndroid = /Android/i.test(navigator.userAgent);
+    const sig = window.pageSignal;
+    const on = (opts) => (sig ? { ...(opts || {}), signal: sig } : opts);
 
     let locked = false;
     let frame = 0;
@@ -54,9 +56,6 @@
         return locked || zoomed() || hasSelection() || !atTop();
     }
 
-    // Short list: handle all vertical drags here (pan-x pinch-zoom).
-    // Long list at top: let upward finger movement scroll down natively (pan-down),
-    // while downward finger movement pulls toward Home. Once scrolled, leave everything native.
     function updateTouchAction() {
         const top = atTop();
         const scrolls = pageScrolls();
@@ -71,6 +70,7 @@
         if (frame) return;
         frame = requestAnimationFrame(() => {
             frame = 0;
+            if (sig && sig.aborted) return;
             const { offset: y, p: progress } = pending;
             if (!reducedMotion.matches) {
                 stack.style.transform = y ? `translate3d(0, ${y.toFixed(1)}px, 0)` : '';
@@ -88,7 +88,7 @@
 
     stack.addEventListener('transitionend', (event) => {
         if (event.target === stack) stack.classList.remove('is-settling');
-    });
+    }, on());
 
     function reset() {
         cancelAnimationFrame(frame);
@@ -104,6 +104,10 @@
     function go(viaSwipe) {
         if (locked) return;
         locked = true;
+        if (window.spaNavigate) {
+            window.spaNavigate(TARGET, { viaSwipe, back: true });
+            return;
+        }
         if (viaSwipe) {
             session('nav', 'swipe-back');
         }
@@ -116,7 +120,7 @@
             event.preventDefault();
             event.stopPropagation();
         }
-    }, true);
+    }, on({ capture: true }));
 
     // ---- Touch (Pointer Events) ----
 
@@ -126,15 +130,12 @@
         return Math.min(110, innerHeight * 0.14);
     }
 
-    // Downward drag (dy >= 0) follows at 0.6x, with extra resistance past the threshold.
-    // Upward drag (dy < 0, only when the page doesn't scroll) is a stiff rubber band.
     function dragOffset(dy, T) {
         if (dy >= 0) return dy <= T ? dy * 0.6 : T * 0.6 + (dy - T) * 0.25;
         const R = innerHeight * 0.12;
         return -R * (1 - 1 / ((-dy * 0.55) / R + 1));
     }
 
-    // Downward speed in px/ms over the last 80ms of movement.
     function velocity(samples) {
         const last = samples[samples.length - 1];
         const first = samples.find((s) => last.t - s.t <= 80) || last;
@@ -160,7 +161,7 @@
             buzzed: false,
             scrolls: pageScrolls(),
         };
-    });
+    }, on());
 
     document.addEventListener('pointermove', (event) => {
         if (!touch || event.pointerId !== touch.id) return;
@@ -174,7 +175,6 @@
 
         if (!touch.decided) {
             if (Math.hypot(dx, dy) < 8) return;
-            // Give up on horizontal swipes, or upward swipes when the post list scrolls.
             if (Math.abs(dx) > Math.abs(dy) * 1.5 || (touch.scrolls && dy < 0)) {
                 touch = null;
                 settle();
@@ -193,7 +193,7 @@
             if (isAndroid && navigator.vibrate) navigator.vibrate(8);
         }
         render(dragOffset(dy, T), p);
-    });
+    }, on());
 
     document.addEventListener('pointerup', (event) => {
         if (!touch || event.pointerId !== touch.id) return;
@@ -205,17 +205,14 @@
         } else {
             settle();
         }
-    });
+    }, on());
 
     document.addEventListener('pointercancel', (event) => {
         if (!touch || event.pointerId !== touch.id) return;
         touch = null;
         settle();
-    });
+    }, on());
 
-    // WebKit (iOS Safari) fallback: cancel vertical downward touchmove (and upward
-    // rubber-band when the page doesn't scroll) so Safari doesn't claim pull-to-refresh
-    // or rubber-band panning. Upward swipes on a scrollable list stay native.
     const supportsTouchAction = typeof CSS !== 'undefined' && CSS.supports &&
         CSS.supports('touch-action', 'pan-x pan-down pinch-zoom');
     if (!supportsTouchAction) {
@@ -228,7 +225,7 @@
             if (touch.decided || (Math.hypot(dx, dy) >= 6 && Math.abs(dx) <= Math.abs(dy) * 1.5)) {
                 event.preventDefault();
             }
-        }, { passive: false });
+        }, on({ passive: false }));
     }
 
     // ---- Wheel / trackpad (passive) ----
@@ -254,8 +251,6 @@
     }
 
     addEventListener('wheel', (event) => {
-        // While scrolled down the list, disarm so scrolling back to the top stops cleanly
-        // at the top instead of overshooting onto Home.
         if (!atTop()) {
             if (wheelAcc) wheelReset();
             disarmWheel(WHEEL_QUIET);
@@ -269,7 +264,6 @@
         if (event.ctrlKey || blocked()) return;
         if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
         const d = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1);
-        // Pulling up past the top has deltaY < 0.
         if (d >= 0) {
             if (wheelAcc) wheelReset();
             return;
@@ -283,21 +277,35 @@
         }
         wheelTimer = setTimeout(wheelReset, 180);
         render(Math.min(wheelAcc * 0.35, 48), Math.min(wheelAcc / 120, 1));
-    }, { passive: true });
+    }, on({ passive: true }));
 
     // ---- Lifecycle ----
 
     updateTouchAction();
-    addEventListener('scroll', updateTouchAction, { passive: true });
-    addEventListener('resize', updateTouchAction);
+    addEventListener('scroll', updateTouchAction, on({ passive: true }));
+    addEventListener('resize', updateTouchAction, on());
+
+    if (sig) {
+        sig.addEventListener('abort', () => {
+            clearTimeout(wheelTimer);
+            clearTimeout(disarmTimer);
+            cancelAnimationFrame(frame);
+        }, { once: true });
+    }
 
     const entry = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
-    if (entry && entry.type === 'back_forward') disarmWheel();
+    if (window.__spaNavKind === 'pop') {
+        disarmWheel(DISARM_MAX);
+    } else if (window.__spaNavKind === 'push') {
+        disarmWheel(400);
+    } else if (entry && entry.type === 'back_forward') {
+        disarmWheel(DISARM_MAX);
+    }
 
     addEventListener('pageshow', (event) => {
         if (!event.persisted) return;
         reset();
-        disarmWheel();
+        disarmWheel(DISARM_MAX);
         updateTouchAction();
-    });
+    }, on());
 })();

@@ -179,11 +179,14 @@
         render();
         if (window.fitAscii) window.fitAscii(pre);
 
+        const sig = window.pageSignal;
         // Held on the first frame until the launch (after the page transition).
         launched.then(() => {
+            if ((sig && sig.aborted) || !pre.isConnected) return;
             const start = performance.now();
             let last = 0;
             function loop(now) {
+                if ((sig && sig.aborted) || !pre.isConnected) return;
                 const elapsed = now - start;
                 // Full speed while burning, then frames get further apart until it stops.
                 const p = Math.max(0, (elapsed - burn) / settle);

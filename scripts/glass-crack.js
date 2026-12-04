@@ -298,9 +298,11 @@
         glass.style.setProperty('--hit-y', `${py - minY}px`);
     }
 
+    const sig = window.pageSignal;
+
     // Watches the launch and marks the scene once the nose is through the glass.
     function watch() {
-        if (scene.classList.contains('is-pierced')) return;
+        if ((sig && sig.aborted) || !rocket.isConnected || scene.classList.contains('is-pierced')) return;
         if (rocket.offsetHeight && crackPts.length) {
             const m = new DOMMatrix(getComputedStyle(rocket).transform);
             const [tx, ty] = toScreen(m, hitX, TIP_Y);
@@ -314,5 +316,5 @@
 
     build();
     watch();
-    window.addEventListener('resize', build);
+    window.addEventListener('resize', build, sig ? { signal: sig } : undefined);
 })();

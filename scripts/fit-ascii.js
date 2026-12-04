@@ -17,16 +17,18 @@
 
     window.fitAscii = fit;
 
+    const sig = window.pageSignal;
     const pres = Array.from(document.querySelectorAll('pre[data-ascii-src]'));
     Promise.all(pres.map((pre) =>
         fetch(pre.dataset.asciiSrc)
             .then((res) => res.text())
             .then((text) => { pre.textContent = text; })
     )).then(() => {
+        if (sig && sig.aborted) return;
         fitAll();
         // Scene animations wait for this, so they never start on unscaled text.
         document.documentElement.classList.add('is-ready');
     });
 
-    window.addEventListener('resize', fitAll);
+    window.addEventListener('resize', fitAll, sig ? { signal: sig } : undefined);
 })();

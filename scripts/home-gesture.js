@@ -110,10 +110,17 @@
         wheelAcc = 0;
     }
 
+    const sig = window.pageSignal;
+    const on = (opts) => (sig ? { ...(opts || {}), signal: sig } : opts);
+
     function go(viaSwipe) {
         if (locked) return;
         locked = true;
         cancelHint();
+        if (window.spaNavigate) {
+            window.spaNavigate(TARGET, { viaSwipe });
+            return;
+        }
         if (viaSwipe) {
             session('nav', 'swipe');
         }
@@ -127,7 +134,7 @@
             event.preventDefault();
             event.stopPropagation();
         }
-    }, true);
+    }, on({ capture: true }));
 
     // ---- Touch (Pointer Events) ----
 
@@ -172,7 +179,7 @@
             decided: false,
             buzzed: false,
         };
-    });
+    }, on());
 
     document.addEventListener('pointermove', (event) => {
         if (!touch || event.pointerId !== touch.id) return;
@@ -205,7 +212,7 @@
             if (isAndroid && navigator.vibrate) navigator.vibrate(8);
         }
         render(dragOffset(dy, T), p);
-    });
+    }, on());
 
     document.addEventListener('pointerup', (event) => {
         if (!touch || event.pointerId !== touch.id) return;
@@ -217,13 +224,13 @@
         } else {
             settle();
         }
-    });
+    }, on());
 
     document.addEventListener('pointercancel', (event) => {
         if (!touch || event.pointerId !== touch.id) return;
         touch = null;
         settle();
-    });
+    }, on());
 
     // WebKit (iOS Safari) doesn't support the pinch-zoom keyword in touch-action, so
     // "pan-x pinch-zoom" falls back to auto and Safari claims vertical pans unless the
@@ -239,7 +246,7 @@
             if (touch.decided || (Math.hypot(dx, dy) >= 6 && Math.abs(dx) <= Math.abs(dy) * 1.5)) {
                 event.preventDefault();
             }
-        }, { passive: false });
+        }, on({ passive: false }));
     }
 
     // ---- Wheel / trackpad (passive; never prevents scrolling or zooming) ----
@@ -256,10 +263,10 @@
     let wheelDisarmed = false;
     let disarmTimer = 0;
 
-    function disarmWheel() {
+    function disarmWheel(ms) {
         wheelDisarmed = true;
         clearTimeout(disarmTimer);
-        disarmTimer = setTimeout(() => { wheelDisarmed = false; }, DISARM_MAX);
+        disarmTimer = setTimeout(() => { wheelDisarmed = false; }, ms || DISARM_MAX);
     }
 
     function wheelReset() {
@@ -291,7 +298,7 @@
         }
         wheelTimer = setTimeout(wheelReset, 180);
         render(-Math.min(wheelAcc * 0.35, 48), Math.min(wheelAcc / 120, 1));
-    }, { passive: true });
+    }, on({ passive: true }));
 
     // ---- Keyboard ----
 
@@ -303,7 +310,7 @@
         if (blocked()) return;
         event.preventDefault();
         go(false);
-    });
+    }, on());
 
     // ---- Hint (once per session) ----
 
@@ -316,25 +323,38 @@
 
     if (!session('hinted') && !reducedMotion.matches) {
         hintTimer = setTimeout(() => {
-            if (locked) return;
+            if (locked || (sig && sig.aborted)) return;
             session('hinted', '1');
             link.classList.add('is-hinting');
             link.addEventListener('animationend', () => link.classList.remove('is-hinting'), { once: true });
         }, 2400);
     }
     // Any interaction counts; the hint is only for people who haven't found the way yet.
-    addEventListener('pointerdown', cancelHint, { passive: true });
-    addEventListener('keydown', cancelHint);
+    addEventListener('pointerdown', cancelHint, on({ passive: true }));
+    addEventListener('keydown', cancelHint, on());
 
     // ---- Lifecycle ----
 
     updateTouchAction();
-    addEventListener('resize', updateTouchAction);
+    addEventListener('resize', updateTouchAction, on());
 
-    // Arriving here with Back/Forward: disarm the wheel so the tail of trackpad momentum
-    // doesn't bounce straight back to Thoughts.
+    if (sig) {
+        sig.addEventListener('abort', () => {
+            cancelHint();
+            clearTimeout(wheelTimer);
+            clearTimeout(disarmTimer);
+            cancelAnimationFrame(frame);
+        }, { once: true });
+    }
+
     const entry = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
-    if (entry && entry.type === 'back_forward') disarmWheel();
+    if (window.__spaNavKind === 'pop') {
+        disarmWheel(DISARM_MAX);
+    } else if (window.__spaNavKind === 'push') {
+        disarmWheel(400);
+    } else if (entry && entry.type === 'back_forward') {
+        disarmWheel(DISARM_MAX);
+    }
 
     // Coming back with Back restores this page from the bfcache exactly as it was left
     // (half-dragged, locked). Reset it, and ignore the inertia here too.
@@ -343,7 +363,7 @@
         reset();
         cancelHint();
         link.classList.remove('is-hinting');
-        disarmWheel();
+        disarmWheel(DISARM_MAX);
         updateTouchAction();
-    });
+    }, on());
 })();

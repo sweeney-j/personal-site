@@ -237,16 +237,51 @@ body.home.has-gesture {
         animation-name: slide-in-up;
     }
 
+    html.vt-back::view-transition-old(root),
     html:active-view-transition-type(back)::view-transition-old(root) {
         animation-name: slide-out-down;
     }
 
+    html.vt-back::view-transition-new(root),
     html:active-view-transition-type(back)::view-transition-new(root) {
         animation-name: slide-in-down;
     }
 
+    html.vt-swipe::view-transition-old(root),
+    html.vt-swipe::view-transition-new(root),
     html:active-view-transition-type(swipe)::view-transition-old(root),
     html:active-view-transition-type(swipe)::view-transition-new(root) {
+        animation-duration: 380ms;
+        animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Fallback slide animation for browsers without document.startViewTransition. */
+    .spa-ghost {
+        position: fixed;
+        left: 0;
+        right: 0;
+        min-height: 100vh;
+        padding: 0 20px;
+        background: var(--background);
+        pointer-events: none;
+        z-index: 10;
+        animation: 520ms cubic-bezier(0.32, 0.72, 0, 1) both slide-out-up;
+    }
+
+    .spa-ghost.is-back {
+        animation-name: slide-out-down;
+    }
+
+    .spa-enter {
+        animation: 520ms cubic-bezier(0.32, 0.72, 0, 1) both slide-in-up;
+    }
+
+    .spa-enter.is-back {
+        animation-name: slide-in-down;
+    }
+
+    .spa-ghost.is-swipe,
+    .spa-enter.is-swipe {
         animation-duration: 380ms;
         animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
     }
