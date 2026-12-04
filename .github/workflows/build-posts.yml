@@ -4,9 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'pages/thoughts/markdown-pages/**'
-      - 'pages/thoughts/html-pages/base-page.html'
-      - 'pages/thoughts/themes/**'
+      - 'src/**'
       - '.github/scripts/build-posts.js'
       - '.github/workflows/build-posts.yml'
   workflow_dispatch:
@@ -36,7 +34,7 @@ jobs:
 
       - name: Commit generated files
         run: |
-          git add pages/thoughts/html-pages configuration/notes.json
+          git add -A thoughts pages
           if git diff --cached --quiet; then
             echo "Nothing changed."
             exit 0
@@ -44,4 +42,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git commit -m "Build posts"
+          git pull --rebase --autostash
           git push

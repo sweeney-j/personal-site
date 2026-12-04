@@ -1,4 +1,4 @@
-/* Theme: escape-velocity-glass (see pages/thoughts/themes/escape-velocity-glass.html).
+/* Theme: escape-velocity-glass (see src/themes/escape-velocity-glass.html).
    Builds on escape-velocity-moon.css (rocket size, tilt and launch, corner fire, moon),
    which the theme also loads. The crack, the glass and the clip-paths that split the
    rocket along it are computed by scripts/glass-crack.js. */

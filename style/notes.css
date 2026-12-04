@@ -1,4 +1,4 @@
-/* Post list (pages/notes.html) */
+/* Post list (thoughts/index.html, rendered by .github/scripts/build-posts.js) */
 
 .season {
     margin: 40px 0 12px;
@@ -31,7 +31,7 @@
     color: var(--muted);
 }
 
-/* Individual posts (pages/thoughts/html-pages/*) */
+/* Individual posts (thoughts/<name>.html) */
 
 article h1 {
     font-size: 28px;

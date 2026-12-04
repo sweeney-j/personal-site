@@ -1,5 +1,5 @@
 // Cracked ASCII glass for the escape-velocity-glass theme
-// (pages/thoughts/themes/escape-velocity-glass.html).
+// (src/themes/escape-velocity-glass.html).
 //
 // A pane of glass is fixed across the screen. The launching rocket breaks up through
 // it: below the crack the rocket is ASCII, above it the real ship. The crack polyline

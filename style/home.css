@@ -1,50 +1,62 @@
 @import '/style/color-scheme.css';
 
+/* Instrument Sans (SIL OFL 1.1, see /assets/fonts/OFL.txt): a free neo-grotesk close to
+   Sonderlina. Self-hosted Latin subset; the system stack is the fallback while it loads. */
+@font-face {
+    font-family: "Instrument Sans";
+    src: url("/assets/fonts/instrument-sans-latin-400-normal.woff2") format("woff2");
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Instrument Sans";
+    src: url("/assets/fonts/instrument-sans-latin-400-italic.woff2") format("woff2");
+    font-weight: 400;
+    font-style: italic;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Instrument Sans";
+    src: url("/assets/fonts/instrument-sans-latin-600-normal.woff2") format("woff2");
+    font-weight: 600;
+    font-style: normal;
+    font-display: swap;
+}
+
 body {
     margin: 0;
     padding: 0 20px;
     background: var(--background);
     color: var(--text);
-    font: 17px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    font: 400 17px/1.65 "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    font-kerning: normal;
+    -webkit-font-smoothing: antialiased;
 }
 
 .content {
     max-width: 620px;
     margin: 0 auto;
     padding: 56px 0;
-}
-
-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 12px 24px;
-    margin-bottom: 48px;
-}
-
-.site-name {
-    font-size: 18px;
-    font-weight: 600;
-    text-decoration: none;
-}
-
-nav {
-    display: flex;
-    gap: 20px;
-}
-
-nav a {
-    color: var(--muted);
-    text-decoration: none;
-}
-
-nav a:hover {
-    color: var(--text);
+    /* Instrument Sans is tightly spaced. Set here rather than on body so the post-theme
+       ASCII art (outside .content) keeps its exact character grid. */
+    letter-spacing: 0.005em;
 }
 
 h1, h2, h3 {
-    line-height: 1.3;
+    line-height: 1.25;
+    font-weight: 600;
+    letter-spacing: 0;
+}
+
+h1 {
+    letter-spacing: -0.01em;
+}
+
+/* Only 400 and 600 are shipped; map bold to 600 instead of a synthesized 700. */
+b, strong {
     font-weight: 600;
 }
 
@@ -64,13 +76,84 @@ hr {
     margin: 40px 0;
 }
 
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
 
-/* Home page: just the intro, centered in the screen, with a footer link to Thoughts. */
+/* Breadcrumb header on every page below home: "Jed Sweeney / Thoughts". Ancestors are
+   links; the current page is plain text. */
 
+.crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: baseline;
+    margin-bottom: 48px;
+    font-size: 17px;
+}
+
+.crumbs a {
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.crumbs a ~ a,
+.crumbs [aria-current] {
+    color: var(--muted);
+    font-weight: 400;
+}
+
+.crumbs span[aria-hidden] {
+    color: #C4C8CE;
+}
+
+.crumbs a:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--border);
+}
+
+
+/* Home page: just the intro, centered in the screen, with a footer link to Thoughts.
+   .home-stack is what follows the finger when swiping up (scripts/home-gesture.js). */
+
+html:has(body.home),
 body.home {
+    overscroll-behavior: none;
+}
+
+/* Set by home-gesture.js while the page doesn't scroll: vertical drags go to the
+   script, horizontal panning and pinch-zoom stay native. */
+body.home.has-gesture {
+    touch-action: pan-x pinch-zoom;
+}
+
+.home-stack {
     display: flex;
     flex-direction: column;
     min-height: 100vh;
+    min-height: 100svh;
+}
+
+.home-stack.is-dragging {
+    will-change: transform;
+}
+
+.home-stack.is-settling {
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home-stack.is-settling .home-intro,
+.home-stack.is-settling .home-next {
+    transition: opacity 320ms, color 320ms;
 }
 
 .home-intro {
@@ -81,19 +164,26 @@ body.home {
     padding: 0;
 }
 
-.home-intro p {
+.home-intro h1 {
     margin: 0;
     font-size: 22px;
+    font-weight: 400;
     line-height: 1.5;
+    letter-spacing: inherit;
 }
 
 .home-footer {
     width: 100%;
     padding: 24px 0 32px;
+    padding-bottom: max(32px, calc(env(safe-area-inset-bottom) + 20px));
     font-size: 15px;
 }
 
+/* 44px tall tap target without moving the text. */
 .home-footer a {
+    display: inline-block;
+    padding: 12px 0;
+    margin: -12px 0;
     color: var(--muted);
     text-decoration: none;
 }
@@ -102,44 +192,81 @@ body.home {
     color: var(--text);
 }
 
+/* Touch-only chevron added by home-gesture.js, before the word. */
+.home-chevron {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin-right: 6px;
+    vertical-align: 0.05em;
+    transition: opacity 300ms;
+}
+
+.home-chevron.is-faded {
+    opacity: 0;
+}
+
+/* One-time hint: the word rises a little, twice. */
+.home-next.is-hinting {
+    animation: home-hint 1.4s cubic-bezier(0.37, 0, 0.63, 1) 2;
+}
+
+@keyframes home-hint {
+    50% { transform: translateY(-6px); }
+}
+
 /* Page transitions (see scripts/transitions.js): the old page slides up and out while
-   the new one rises from below, like scrolling down to it. "back" reverses it. */
+   the new one rises from below, like scrolling down to it. "back" reverses it, and
+   "swipe" (a committed swipe on home) is shorter and ease-out, to carry the finger's
+   momentum. With reduced motion, pages just crossfade quickly. */
 
 @view-transition {
     navigation: auto;
 }
 
-::view-transition-old(root),
-::view-transition-new(root) {
-    animation-duration: 700ms;
-    animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
-    animation-fill-mode: both;
-}
-
 ::view-transition-old(root) {
-    animation-name: slide-out-up;
+    animation: 150ms ease both fade-out;
 }
 
 ::view-transition-new(root) {
-    animation-name: slide-in-up;
+    animation: 150ms ease both fade-in;
 }
 
-html:active-view-transition-type(back)::view-transition-old(root) {
-    animation-name: slide-out-down;
-}
+@keyframes fade-out { to   { opacity: 0; } }
+@keyframes fade-in  { from { opacity: 0; } }
 
-html:active-view-transition-type(back)::view-transition-new(root) {
-    animation-name: slide-in-down;
+@media (prefers-reduced-motion: no-preference) {
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+        animation-duration: 520ms;
+        animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+        animation-fill-mode: both;
+    }
+
+    ::view-transition-old(root) {
+        animation-name: slide-out-up;
+    }
+
+    ::view-transition-new(root) {
+        animation-name: slide-in-up;
+    }
+
+    html:active-view-transition-type(back)::view-transition-old(root) {
+        animation-name: slide-out-down;
+    }
+
+    html:active-view-transition-type(back)::view-transition-new(root) {
+        animation-name: slide-in-down;
+    }
+
+    html:active-view-transition-type(swipe)::view-transition-old(root),
+    html:active-view-transition-type(swipe)::view-transition-new(root) {
+        animation-duration: 380ms;
+        animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    }
 }
 
 @keyframes slide-out-up   { to   { transform: translateY(-100%); } }
 @keyframes slide-in-up    { from { transform: translateY(100%); } }
 @keyframes slide-out-down { to   { transform: translateY(100%); } }
 @keyframes slide-in-down  { from { transform: translateY(-100%); } }
-
-@media (prefers-reduced-motion: reduce) {
-    ::view-transition-old(root),
-    ::view-transition-new(root) {
-        animation: none;
-    }
-}

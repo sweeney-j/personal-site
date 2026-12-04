@@ -1,5 +1,5 @@
 /* Shared styles for full-screen post decorations ("scenes").
-   Used by the escape-velocity* themes in pages/thoughts/themes/. */
+   Used by the escape-velocity* themes in src/themes/. */
 
 .ev-scene {
     position: fixed;
