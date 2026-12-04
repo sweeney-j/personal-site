@@ -1,0 +1,25 @@
+    <!-- Theme: escape-velocity-glass. The moon scene (tilted ASCII rocket, corner fire,
+         moon), with a pane of ASCII glass across the sky. The rocket breaks up through
+         it: below the crack it's ASCII, above it the real ship. -->
+    <link href="/style/themes/scene-base.css" rel="stylesheet">
+    <link href="/style/themes/escape-velocity-moon.css" rel="stylesheet">
+    <link href="/style/themes/escape-velocity-glass.css" rel="stylesheet">
+    <div class="ev-scene" aria-hidden="true">
+        <div class="ev-moon"></div>
+        <div class="ev-corner-fire"><pre data-ascii-fire data-cols="160" data-rows="77" data-nozzle="0.30" data-settle="2200"></pre></div>
+        <div class="ev-glass" data-rocket=".ev-glass-below .ev-tilted-rocket" data-hit="127.1 244">
+            <div class="ev-glass-crack"><pre></pre></div>
+            <div class="ev-glass-span"><pre></pre></div>
+            <div class="ev-glass-shatter"><pre></pre></div>
+            <div class="ev-glass-splinters"><pre></pre></div>
+        </div>
+        <div class="ev-glass-layer ev-glass-below">
+            <div class="ev-tilted-rocket"><pre data-ascii-src="/assets/escape-velocity/rocket.txt"></pre></div>
+        </div>
+        <div class="ev-glass-layer ev-glass-above">
+            <div class="ev-tilted-rocket"><img class="ev-glass-real" src="/assets/escape-velocity/rocket-real-glass.png" alt=""></div>
+        </div>
+    </div>
+    <script src="/scripts/fit-ascii.js" defer></script>
+    <script src="/scripts/ascii-fire.js" defer></script>
+    <script src="/scripts/glass-crack.js" defer></script>

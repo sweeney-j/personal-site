@@ -6,6 +6,9 @@
 //
 // The fire flares up at the launch (window.evLaunched, see scripts/transitions.js),
 // burns for a moment, then slows down and freezes, so nothing keeps moving while you read.
+// The "corner" fire also billows while it burns: it ignites with a flare that spreads
+// out along the ground, flickers, its tongues lick sideways, and puffs break off and
+// rise. All of that calms down with the rocket's ease-out (data-settle) before it stops.
 //
 // Options (data attributes):
 //   data-cols / data-rows   grid size (default 160 x 77)
@@ -37,8 +40,15 @@
         // Cooling per row is scaled so the flames reach the same fraction of the box
         // whatever the row count (tuned at 77 rows).
         const coolScale = 3.2 * 77 / H;
+        const lively = source === 'corner';
         let t = 0;
         let flare = 1;                                 // extra heat right at launch
+        // Lively mode (corner): 0..1 strength of the billowing (1 while burning, then
+        // fades out), 0..1 ignition (wide spread right at launch), smoothed flicker.
+        let energy = 0;
+        let ignition = 0;
+        let flicker = 1;
+        let nextPuff = 0;
 
         let nozzle = pre.dataset.nozzle ? Number(pre.dataset.nozzle) : 0.30;
         const nozzleEl = pre.dataset.nozzleFrom && document.querySelector(pre.dataset.nozzleFrom);
@@ -59,16 +69,51 @@
             return Math.exp(-Math.pow((d - nozzle) / 0.10, 2))
                  + 0.35 * Math.exp(-Math.pow(d / 0.35, 2));
         });
+        // Corner fire at ignition: the blast spreads wide along the ground.
+        const bottomWide = bottom.map((b, x) =>
+            Math.max(b, 0.9 * Math.exp(-Math.pow((x / W - nozzle) / 0.28, 2))));
         const wall = Array.from({ length: H }, (_, y) =>
             source === 'corner' ? 0.4 * Math.max(0, 1 - Math.pow((H - 1 - y) / (H * 0.3), 1.5)) : 0);
 
+        // A rising puff: a ragged blob of heat stamped in the upper body of the fire, inside
+        // the visible part of the mask. The spread step carries it up and shreds it, so it
+        // detaches and fades as it climbs.
+        function puff() {
+            const cx = (nozzle + (Math.random() - 0.4) * 0.3) * W;
+            const cy = H * (0.55 + Math.random() * 0.2);
+            const ry = 2.5 + Math.random() * 2.5;
+            const rx = ry * 1.7;                       // cells are taller than wide
+            const v = MAX * (0.55 + Math.random() * 0.35) * energy;
+            for (let y = Math.floor(cy - ry); y <= cy + ry; y++) {
+                for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
+                    if (x < 0 || x >= W || y < 1 || y >= H) continue;
+                    const d = Math.pow((x - cx) / rx, 2) + Math.pow((y - cy) / ry, 2);
+                    if (d < 1 && Math.random() < 0.92) {
+                        heat[y * W + x] = Math.max(heat[y * W + x], v * (1 - 0.5 * d));
+                    }
+                }
+            }
+        }
+
         function feed() {
             t += 1;
-            const pulse = (0.88 + 0.12 * Math.sin(t * 0.09) * Math.sin(t * 0.037)) * flare;
+            let pulse = (0.88 + 0.12 * Math.sin(t * 0.09) * Math.sin(t * 0.037)) * flare;
+            if (lively && energy > 0) {
+                // Flicker: a jittery, smoothed random intensity.
+                flicker = 0.55 * flicker + 0.45 * (0.7 + Math.random() * 0.6);
+                pulse *= 1 + energy * (flicker - 1);
+                if (t >= nextPuff && energy > 0.15) {
+                    puff();
+                    nextPuff = t + 3 + Math.random() * 7 / energy;
+                }
+            }
             for (let x = 0; x < W; x++) {
                 // Slowly moving hot spots along the base: these become separate flame tongues.
-                const tongues = 0.55 + 0.45 * Math.sin(x * 0.33 + t * 0.12 + 2 * Math.sin(x * 0.11 - t * 0.04));
-                heat[(H - 1) * W + x] = Math.min(MAX, MAX * bottom[x] * pulse * tongues * (0.85 + Math.random() * 0.15));
+                // While billowing they move faster.
+                const speed = 1 + 3 * energy;
+                const tongues = 0.55 + 0.45 * Math.sin(x * 0.33 + t * 0.12 * speed + 2 * Math.sin(x * 0.11 - t * 0.04 * speed));
+                const src = ignition ? bottom[x] + (bottomWide[x] - bottom[x]) * ignition : bottom[x];
+                heat[(H - 1) * W + x] = Math.min(MAX, MAX * src * pulse * tongues * (0.85 + Math.random() * 0.15));
             }
             for (let y = 0; y < H; y++) {
                 const v = Math.min(MAX, MAX * wall[y] * pulse * (0.6 + Math.random() * 0.4));
@@ -79,19 +124,28 @@
         function step() {
             feed();
             const ground = H * 0.75;
+            // Billowing: flames burn a little taller, and a sideways drift that travels up
+            // the fire makes the tongues sway and lick left and right.
+            const cooling = coolScale * (1 - 0.12 * energy);
             for (let x = 0; x < W; x++) {
                 const away = x < nozzleX ? -1 : 1;
                 for (let y = 1; y < H; y++) {
                     const v = heat[y * W + x];
                     let dx;
+                    const sway = energy && 0.6 * energy * Math.sin(y * 0.16 + t * 0.45 + x * 0.05)
+                                                       * Math.sin(t * 0.13 + x * 0.02);
                     if (source === 'plume' && y > ground && Math.random() < 0.5) {
                         dx = away;                     // near the ground: pushed out from under the nozzle
+                    } else if (lively && y > H * 0.8 && Math.random() < 0.6 * ignition) {
+                        dx = away;                     // ignition: blast pushed out along the ground
+                    } else if (sway && Math.random() < Math.abs(sway)) {
+                        dx = sway > 0 ? 1 : -1;
                     } else {
                         const r = (Math.random() * 4) | 0;
                         dx = r === 0 ? -1 : r === 3 ? 1 : 0;
                     }
                     const nx = Math.min(W - 1, Math.max(0, x + dx));
-                    const cool = Math.random() < 0.6 ? Math.random() * coolScale : 0;
+                    const cool = Math.random() < 0.6 ? Math.random() * cooling : 0;
                     heat[(y - 1) * W + nx] = v > cool ? v - cool : 0;
                 }
             }
@@ -131,14 +185,29 @@
             let last = 0;
             function loop(now) {
                 const elapsed = now - start;
-                // Launch flare decays over the first second.
-                flare = 1 + 0.35 * Math.exp(-elapsed / 500);
                 // Full speed while burning, then frames get further apart until it stops.
                 const p = Math.max(0, (elapsed - burn) / settle);
                 if (p >= 1) return;                    // frozen on the last frame
-                const interval = 50 + 600 * p * p;
-                if (now - last > interval) {
-                    step();
+                let interval;
+                if (lively) {
+                    // Ignition flare and spread over the first half second; billowing
+                    // at ~30 fps, easing out with the rocket and gone well before the
+                    // freeze, so the fire comes to rest looking as calm as before.
+                    ignition = Math.exp(-elapsed / 300);
+                    flare = 1 + 0.5 * ignition;
+                    energy = Math.pow(Math.max(0, 1 - p / 0.4), 2);
+                    interval = 33 + 350 * p * p;
+                } else {
+                    // Launch flare decays over the first second.
+                    flare = 1 + 0.35 * Math.exp(-elapsed / 500);
+                    interval = 50 + 600 * p * p;
+                }
+                if (now - last > interval - 4) {
+                    // Once the billowing is over, the sim takes a few steps per frame
+                    // while the display slows, so it relaxes into a calm shape (like the
+                    // reduced-motion frame) before it freezes.
+                    const n = lively && energy === 0 ? 3 : 1;
+                    for (let i = 0; i < n; i++) step();
                     render();
                     last = now;
                 }

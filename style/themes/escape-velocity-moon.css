@@ -58,6 +58,18 @@
     mask-image: radial-gradient(ellipse 100% 100% at 20% 100%, #000 45%, transparent 85%);
 }
 
+/* Brighter while it burns, so the billowing reads; back to the calm 0.55 at rest. */
+.is-launched .ev-corner-fire {
+    animation: ev-fire-glow var(--launch) cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+@keyframes ev-fire-glow {
+    0% { opacity: 0.55; }
+    10% { opacity: 0.82; }
+    45% { opacity: 0.72; }
+    100% { opacity: 0.55; }
+}
+
 /* Real moon photo, faint, lower in the right margin, a third of it past the edge.
    The radial mask gives it a soft edge instead of a hard circle. */
 .ev-moon {
@@ -77,6 +89,10 @@
     .ev-tilted-rocket,
     .is-ready.is-launched .ev-tilted-rocket {
         transform: rotate(32deg);
+        animation: none;
+    }
+
+    .is-launched .ev-corner-fire {
         animation: none;
     }
 }

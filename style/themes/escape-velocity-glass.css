@@ -1,0 +1,95 @@
+/* Theme: escape-velocity-glass (see pages/thoughts/themes/escape-velocity-glass.html).
+   Builds on escape-velocity-moon.css (rocket size, tilt and launch, corner fire, moon),
+   which the theme also loads. The crack, the glass and the clip-paths that split the
+   rocket along it are computed by scripts/glass-crack.js. */
+
+/* Two copies of the launching rocket, each in an unrotated full-screen layer clipped
+   along the crack: the ASCII rocket below it, the real ship above it. Both copies share
+   the .ev-tilted-rocket box and animation, so they move as one. */
+.ev-glass-layer {
+    position: absolute;
+    inset: 0;
+}
+
+/* Real rocket cutout, drawn in the same 230 x 1376 box units as the ASCII art
+   (assets/escape-velocity/rocket-real-glass.png), so width: 100% lines it up. */
+.ev-glass-real {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: auto;
+    filter: grayscale(1) contrast(0.82) brightness(1.08);
+}
+
+/* ASCII glass; position, size and text set by the script. Thin and grey: below the
+   rocket and the fire in the hierarchy. */
+.ev-glass {
+    position: absolute;
+}
+
+.ev-glass > div {
+    position: absolute;
+    inset: 0;
+}
+
+.ev-glass-crack {
+    opacity: 0.6;
+}
+
+/* The bit of glass across the rocket's path, until the nose breaks through. */
+.ev-glass-span {
+    opacity: 0.6;
+    transition: opacity 0.12s;
+}
+
+.is-pierced .ev-glass-span {
+    opacity: 0;
+}
+
+/* Hairline cracks and shards: spread out from the hit. */
+.ev-glass-shatter {
+    opacity: 0;
+    transform-origin: var(--hit-x) var(--hit-y);
+    transform: scale(0.6);
+    transition: opacity 0.3s, transform 0.5s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.is-pierced .ev-glass-shatter {
+    opacity: 0.28;
+    transform: none;
+}
+
+/* Splinters: thrown up and out from the hit, then they stop. */
+.ev-glass-splinters {
+    opacity: 0;
+}
+
+.is-pierced .ev-glass-splinters {
+    transform-origin: var(--hit-x) var(--hit-y);
+    animation: ev-splinters 1.4s cubic-bezier(0.15, 0.7, 0.3, 1) both;
+}
+
+@keyframes ev-splinters {
+    from {
+        opacity: 0.7;
+        transform: translateY(1.5%) scale(0.2);
+    }
+    to {
+        opacity: 0.3;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ev-glass-span,
+    .ev-glass-shatter,
+    .is-pierced .ev-glass-splinters {
+        transition: none;
+        animation: none;
+    }
+
+    .is-pierced .ev-glass-splinters {
+        opacity: 0.3;
+    }
+}
