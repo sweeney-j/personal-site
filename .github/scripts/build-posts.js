@@ -41,19 +41,22 @@ const LEGACY_POSTS = ['escape-velocity', 'escape-velocity-moon',
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
                 'August', 'September', 'October', 'November', 'December'];
-const SEASONS = ['Winter', 'Winter', 'Spring', 'Spring', 'Spring', 'Summer',
-                 'Summer', 'Summer', 'Fall', 'Fall', 'Fall', 'Winter'];
-
 function formatDate(isoDate) {
     const [year, month, day] = isoDate.split('-').map(Number);
     return `${MONTHS[month - 1]} ${day}, ${year}`;
 }
 
-// "Season Year" heading for the post list. December counts toward the next year's
-// winter, so one winter (Dec–Feb) stays under a single heading.
+// Astronomical Northern Hemisphere seasons (Mar 20, Jun 21, Sep 22, Dec 21) using the
+// post's actual calendar year — so e.g. Dec 1–20 is Fall <year>, Dec 21–31 is Winter <year>.
 function seasonHeading(isoDate) {
-    const [year, month] = isoDate.split('-').map(Number);
-    return `${SEASONS[month - 1]} ${month === 12 ? year + 1 : year}`;
+    const [year, month, day] = isoDate.split('-').map(Number);
+    const md = month * 100 + day;
+    let season;
+    if (md < 320 || md >= 1221) season = 'Winter';
+    else if (md < 621) season = 'Spring';
+    else if (md < 922) season = 'Summer';
+    else season = 'Fall';
+    return `${season} ${year}`;
 }
 
 function loadTheme(theme, file) {
