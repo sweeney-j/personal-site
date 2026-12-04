@@ -151,17 +151,15 @@ body.home.has-gesture {
     min-height: 100svh;
 }
 
+.home-stack.is-gpu,
+.thoughts-stack.is-gpu,
 .home-stack.is-dragging {
     will-change: transform;
+    backface-visibility: hidden;
 }
 
 .home-stack.is-settling {
-    transition: transform 420ms cubic-bezier(0.25, 0.9, 0.3, 1);
-}
-
-.home-stack.is-settling .home-intro,
-.home-stack.is-settling .home-next {
-    transition: opacity 420ms, color 420ms;
+    transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Live interactive preview of the destination screen attached to the current screen
@@ -177,13 +175,15 @@ body.home.has-gesture {
     box-sizing: border-box;
     background: var(--background);
     overflow: hidden;
+    contain: layout style paint;
     pointer-events: none;
     z-index: 5;
     will-change: transform;
+    backface-visibility: hidden;
 }
 
 .swipe-peek.is-settling {
-    transition: transform 420ms cubic-bezier(0.25, 0.9, 0.3, 1);
+    transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .home-intro {
@@ -232,8 +232,8 @@ body.home.has-gesture {
 }
 
 /* Page transitions (see scripts/transitions.js): the old page slides up and out while
-   the new one rises from below, like scrolling down to it. "back" reverses it, and
-   "swipe" is unhurried and velocity-cushioned. With reduced motion, pages crossfade. */
+   the new one rises from below, like scrolling down to it. "back" reverses it.
+   With reduced motion, pages crossfade quickly. */
 
 @view-transition {
     navigation: auto;
@@ -253,9 +253,10 @@ body.home.has-gesture {
 @media (prefers-reduced-motion: no-preference) {
     ::view-transition-old(root),
     ::view-transition-new(root) {
-        animation-duration: 560ms;
-        animation-timing-function: cubic-bezier(0.28, 0.84, 0.32, 1);
+        animation-duration: 440ms;
+        animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
         animation-fill-mode: both;
+        will-change: transform;
     }
 
     ::view-transition-old(root) {
@@ -280,8 +281,8 @@ body.home.has-gesture {
     html.vt-swipe::view-transition-new(root),
     html:active-view-transition-type(swipe)::view-transition-old(root),
     html:active-view-transition-type(swipe)::view-transition-new(root) {
-        animation-duration: 480ms;
-        animation-timing-function: cubic-bezier(0.25, 0.88, 0.32, 1);
+        animation-duration: 380ms;
+        animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     /* Fallback slide animation for browsers without document.startViewTransition. */
@@ -294,7 +295,8 @@ body.home.has-gesture {
         background: var(--background);
         pointer-events: none;
         z-index: 10;
-        animation: 560ms cubic-bezier(0.28, 0.84, 0.32, 1) both slide-out-up;
+        will-change: transform;
+        animation: 440ms cubic-bezier(0.22, 1, 0.36, 1) both slide-out-up;
     }
 
     .spa-ghost.is-back {
@@ -302,7 +304,8 @@ body.home.has-gesture {
     }
 
     .spa-enter {
-        animation: 560ms cubic-bezier(0.28, 0.84, 0.32, 1) both slide-in-up;
+        will-change: transform;
+        animation: 440ms cubic-bezier(0.22, 1, 0.36, 1) both slide-in-up;
     }
 
     .spa-enter.is-back {
@@ -311,8 +314,8 @@ body.home.has-gesture {
 
     .spa-ghost.is-swipe,
     .spa-enter.is-swipe {
-        animation-duration: 480ms;
-        animation-timing-function: cubic-bezier(0.25, 0.88, 0.32, 1);
+        animation-duration: 380ms;
+        animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
     }
 }
 
