@@ -7,8 +7,7 @@
 //     or flick, to go; otherwise it springs back.
 //   - Wheel / trackpad: scrolling down nudges the page up and goes after ~2 notches.
 //   - Keyboard: ArrowDown, PageDown, Space or j.
-//   - A one-time hint per session: the word rises a little, twice (plus a small chevron
-//     on touch screens).
+//   - A one-time hint per session: the word rises a little, twice.
 // A committed swipe sets sessionStorage.nav = 'swipe', which scripts/transitions.js
 // turns into the shorter "swipe" view transition (style/home.css). The page is left
 // where the finger dropped it, so the transition continues from there.
@@ -21,7 +20,6 @@
 
     const TARGET = link.getAttribute('href');
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-    const coarse = matchMedia('(pointer: coarse)');
     const isAndroid = /Android/i.test(navigator.userAgent);
 
     const MUTED = [0x6B, 0x72, 0x80];  // --muted
@@ -118,8 +116,6 @@
         cancelHint();
         if (viaSwipe) {
             session('nav', 'swipe');
-            session('swiped', '1');
-            if (chevron) chevron.classList.add('is-faded');
         }
         location.assign(TARGET);
     }
@@ -301,25 +297,7 @@
 
     // ---- Hint (once per session) ----
 
-    let chevron = null;
     let hintTimer = 0;
-
-    if (coarse.matches && !session('swiped')) {
-        const svgNS = 'http://www.w3.org/2000/svg';
-        chevron = document.createElementNS(svgNS, 'svg');
-        chevron.setAttribute('class', 'home-chevron');
-        chevron.setAttribute('viewBox', '0 0 9 9');
-        chevron.setAttribute('aria-hidden', 'true');
-        const path = document.createElementNS(svgNS, 'path');
-        path.setAttribute('d', 'M1 6 4.5 2.5 8 6');
-        path.setAttribute('fill', 'none');
-        path.setAttribute('stroke', 'currentColor');
-        path.setAttribute('stroke-width', '1.25');
-        path.setAttribute('stroke-linecap', 'round');
-        path.setAttribute('stroke-linejoin', 'round');
-        chevron.append(path);
-        link.prepend(chevron);
-    }
 
     function cancelHint() {
         clearTimeout(hintTimer);

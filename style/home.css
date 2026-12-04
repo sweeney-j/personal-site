@@ -192,20 +192,6 @@ body.home.has-gesture {
     color: var(--text);
 }
 
-/* Touch-only chevron added by home-gesture.js, before the word. */
-.home-chevron {
-    display: inline-block;
-    width: 9px;
-    height: 9px;
-    margin-right: 6px;
-    vertical-align: 0.05em;
-    transition: opacity 300ms;
-}
-
-.home-chevron.is-faded {
-    opacity: 0;
-}
-
 /* One-time hint: the word rises a little, twice. */
 .home-next.is-hinting {
     animation: home-hint 1.4s cubic-bezier(0.37, 0, 0.63, 1) 2;
