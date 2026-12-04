@@ -29,11 +29,21 @@
     });
     if (!('onpagereveal' in window)) launch();
 
+    let prevUrl = '';
+    try {
+        prevUrl = sessionStorage.getItem('prevUrl') || '';
+    } catch (e) { /* storage blocked */ }
+
+    window.addEventListener('pagehide', () => {
+        try { sessionStorage.setItem('prevUrl', location.href); } catch (e) { /* ignore */ }
+    });
+
     window.addEventListener('pagereveal', (event) => {
-        let swiped = false;
+        let nav = '';
         try {
-            swiped = sessionStorage.getItem('nav') === 'swipe';
+            nav = sessionStorage.getItem('nav') || '';
             sessionStorage.removeItem('nav');
+            sessionStorage.setItem('prevUrl', location.href);
         } catch (e) { /* storage blocked: default transition */ }
 
         if (!event.viewTransition) {
@@ -41,11 +51,20 @@
             return;
         }
         event.viewTransition.finished.then(launch, launch);
-        if (swiped) event.viewTransition.types.add('swipe');
-        const from = window.navigation && navigation.activation && navigation.activation.from;
-        if (!from || !from.url) return;  // default direction ("up") applies
-        if (depth(location.href) < depth(from.url)) {
-            event.viewTransition.types.add('back');
+        if (nav === 'swipe' || nav === 'swipe-back') {
+            event.viewTransition.types.add('swipe');
         }
+        if (nav === 'swipe-back') {
+            event.viewTransition.types.add('back');
+            return;
+        }
+        const from = window.navigation && navigation.activation && navigation.activation.from;
+        const fromUrl = (from && from.url) || prevUrl || document.referrer;
+        if (!fromUrl) return;  // default direction ("up") applies
+        try {
+            if (depth(location.href) < depth(fromUrl)) {
+                event.viewTransition.types.add('back');
+            }
+        } catch (e) { /* malformed referrer */ }
     });
 })();

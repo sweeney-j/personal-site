@@ -120,6 +120,15 @@
         location.assign(TARGET);
     }
 
+    let suppressClickUntil = 0;
+
+    document.addEventListener('click', (event) => {
+        if (performance.now() < suppressClickUntil) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+    }, true);
+
     // ---- Touch (Pointer Events) ----
 
     let touch = null;  // { id, x0, y0, dy, samples: [{ t, y }], decided, buzzed }
@@ -202,6 +211,7 @@
         if (!touch || event.pointerId !== touch.id) return;
         const { dy, samples, decided } = touch;
         touch = null;
+        if (decided) suppressClickUntil = performance.now() + 400;
         if (decided && (dy >= threshold() || (dy >= 24 && velocity(samples) > 0.45))) {
             go(true);
         } else {
