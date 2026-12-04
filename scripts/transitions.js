@@ -12,7 +12,8 @@
 //     and coordinates post-theme "launch" animations via window.evLaunched / .is-launched.
 
 (function () {
-    const pageCache = new Map();       // canonPath -> Promise<string | null>
+    const pageCache = new Map();       // canonPath -> Promise<object | null>
+    const rawHtmlCache = new Map();    // canonPath -> string (synchronous access for drag preview)
     const loadedHeadStyles = new Set();
 
     function canonPath(input) {
@@ -135,6 +136,7 @@
                 const ct = res.headers.get('content-type') || '';
                 if (!ct.includes('text/html')) return null;
                 return res.text().then((html) => {
+                    rawHtmlCache.set(key, html);
                     warmSubresources(html);
                     return { html, finalPath: canonPath(res.url || key), ok: res.ok };
                 });
@@ -147,6 +149,11 @@
         return promise;
     }
 
+    window.spaGetCachedDoc = (url) => {
+        const html = rawHtmlCache.get(canonPath(url));
+        return html ? new DOMParser().parseFromString(html, 'text/html') : null;
+    };
+
     function idle(fn) {
         if ('requestIdleCallback' in window) requestIdleCallback(fn, { timeout: 400 });
         else setTimeout(fn, 60);
@@ -154,16 +161,19 @@
 
     function scheduleNeighborPrefetches() {
         const here = canonPath(location.href);
+        // Immediately cache current route & primary swipe neighbor (~1.5 KB) so interactive
+        // two-sheet drag preview is ready before the user's first swipe.
+        prefetch(here);
+        if (here === '/') {
+            prefetch('/thoughts/');
+        } else if (here === '/thoughts/') {
+            prefetch('/');
+        }
         idle(() => {
-            // Ensure current page itself is cached in memory for instant Back/return swipes.
-            prefetch(here);
-            if (here === '/') {
-                prefetch('/thoughts/');
-            } else if (here === '/thoughts/') {
-                prefetch('/');
+            if (here === '/thoughts/') {
                 const postLinks = Array.from(document.querySelectorAll('.posts a[href^="/thoughts/"]')).slice(0, 5);
                 postLinks.forEach((a) => prefetch(a.getAttribute('href')));
-            } else {
+            } else if (here !== '/') {
                 prefetch('/thoughts/');
                 prefetch('/');
             }
@@ -278,7 +288,7 @@
     let currentPath = canonPath(location.href);
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-    async function performNavigation(targetUrl, { viaSwipe = false, back = null, push = true, scrollY: restoreY = 0 } = {}) {
+    async function performNavigation(targetUrl, { viaSwipe = false, back = null, instant = false, push = true, scrollY: restoreY = 0 } = {}) {
         const seq = ++navSeq;
         const fromPath = currentPath;
         const toPath = canonPath(targetUrl);
@@ -303,7 +313,7 @@
         const refresh = doc.head.querySelector('meta[http-equiv="refresh" i]');
         if (refresh) {
             const m = (refresh.getAttribute('content') || '').match(/url=(.+)$/i);
-            if (m) return performNavigation(m[1].trim(), { viaSwipe, back, push, scrollY: restoreY });
+            if (m) return performNavigation(m[1].trim(), { viaSwipe, back, instant, push, scrollY: restoreY });
         }
 
         const isBack = back !== null ? back : depth(toPath) < depth(fromPath);
@@ -323,6 +333,15 @@
                 } catch (e) { /* ignore */ }
             }
         };
+
+        // Interactive two-sheet swipe already glided the next screen to y = 0; swap in place.
+        if (instant) {
+            commitUrl();
+            await applyDocument(doc, navKind, restoreY);
+            launch();
+            scheduleNeighborPrefetches();
+            return;
+        }
 
         if (document.startViewTransition) {
             root.classList.toggle('vt-back', isBack);

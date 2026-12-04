@@ -1,13 +1,8 @@
 // Thoughts index (/thoughts/): swipe down at the top (or scroll up past the top) to
 // return to Home (/), mirroring scripts/home-gesture.js in reverse.
 //
-// Normal scrolling through posts is untouched:
-//   - Touch only engages when the gesture starts at the top of the page (scrollY <= 2)
-//     and pulls downward (or rubber-bands upward when the list fits the screen). When
-//     the list overflows, swiping up scrolls down through the posts natively.
-//   - Wheel / trackpad only engages at scrollY <= 2, and disarms while scrolling up from
-//     lower on the page until the wheel stream goes quiet, so scrolling back to the top
-//     never overshoots onto Home.
+// Attaches a live preview of Home (.swipe-peek) right above Thoughts during a downward
+// touch drag so both screens glide together seamlessly without an abrupt jump on release.
 
 (function () {
     const stack = document.querySelector('.thoughts-stack');
@@ -24,6 +19,8 @@
     let frame = 0;
     let pending = null;
     let suppressClickUntil = 0;
+    let peek = null;
+    let peekH = 0;
 
     function session(key, value) {
         try {
@@ -63,7 +60,42 @@
         document.body.classList.toggle('at-top', top && scrolls);
     }
 
+    // ---- Live destination sheet (.swipe-peek) ----
+
+    function removePeek() {
+        if (peek) {
+            peek.remove();
+            peek = null;
+        }
+    }
+
+    function ensurePeek() {
+        if (peek || reducedMotion.matches || !window.spaGetCachedDoc) return;
+        const doc = window.spaGetCachedDoc(TARGET);
+        const homeStack = doc && doc.querySelector('.home-stack');
+        if (!homeStack) return;
+        peek = document.createElement('div');
+        peek.className = 'swipe-peek';
+        peek.setAttribute('aria-hidden', 'true');
+        peek.appendChild(homeStack.cloneNode(true));
+        document.body.appendChild(peek);
+        peekH = peek.offsetHeight || innerHeight;
+        peek.style.transform = `translate3d(0, ${-peekH}px, 0)`;
+    }
+
     // ---- Rendering ----
+
+    function applyTransforms(y, progress) {
+        if (!reducedMotion.matches) {
+            stack.style.transform = y ? `translate3d(0, ${y.toFixed(1)}px, 0)` : '';
+            if (peek) {
+                const py = y >= 0 ? y - peekH : -peekH;
+                peek.style.transform = `translate3d(0, ${py.toFixed(1)}px, 0)`;
+            } else {
+                posts.style.opacity = progress ? String(1 - 0.15 * progress) : '';
+            }
+        }
+    }
 
     function render(offset, p) {
         pending = { offset, p };
@@ -71,19 +103,28 @@
         frame = requestAnimationFrame(() => {
             frame = 0;
             if (sig && sig.aborted) return;
-            const { offset: y, p: progress } = pending;
-            if (!reducedMotion.matches) {
-                stack.style.transform = y ? `translate3d(0, ${y.toFixed(1)}px, 0)` : '';
-                posts.style.opacity = progress ? String(1 - 0.15 * progress) : '';
-            }
+            applyTransforms(pending.offset, pending.p);
         });
     }
 
     function settle() {
+        if (frame) {
+            cancelAnimationFrame(frame);
+            frame = 0;
+        }
         stack.classList.remove('is-dragging');
-        if (!stack.style.transform && !posts.style.opacity) return;
+        stack.style.transition = '';
+        if (!stack.style.transform && !posts.style.opacity && !peek) return;
         stack.classList.add('is-settling');
-        render(0, 0);
+        if (peek) {
+            peek.style.transition = '';
+            peek.classList.add('is-settling');
+            const p = peek;
+            p.addEventListener('transitionend', () => {
+                if (peek === p) removePeek();
+            }, { once: true });
+        }
+        applyTransforms(0, 0);
     }
 
     stack.addEventListener('transitionend', (event) => {
@@ -93,7 +134,9 @@
     function reset() {
         cancelAnimationFrame(frame);
         frame = 0;
+        removePeek();
         stack.classList.remove('is-settling', 'is-dragging');
+        stack.style.transition = '';
         stack.style.transform = '';
         posts.style.opacity = '';
         locked = false;
@@ -114,6 +157,57 @@
         location.assign(TARGET);
     }
 
+    function commitSwipe(dy, v) {
+        if (!peek || reducedMotion.matches || !window.spaNavigate) {
+            removePeek();
+            go(true);
+            return;
+        }
+        if (locked) return;
+        locked = true;
+        if (frame) {
+            cancelAnimationFrame(frame);
+            frame = 0;
+        }
+
+        const H = peekH || innerHeight;
+        const curY = dragOffset(Math.max(0, dy));   // >= 0
+        const rem = Math.max(0, H - curY);
+        if (rem < 2) {
+            window.spaNavigate(TARGET, { instant: true, back: true });
+            return;
+        }
+
+        stack.classList.remove('is-settling');
+        peek.classList.remove('is-settling');
+        stack.style.transition = '';
+        peek.style.transition = '';
+        applyTransforms(curY, 1);
+        void peek.offsetHeight;
+
+        const frac = rem / H;
+        const maxDur = Math.round(280 + 280 * frac);
+        const moving = v >= 0.35;
+        const dur = moving ? Math.round(Math.min(maxDur, Math.max(280, (rem / v) * 1.4))) : maxDur;
+        const easing = moving
+            ? 'cubic-bezier(0.22, 0.84, 0.32, 1)'
+            : 'cubic-bezier(0.33, 0.7, 0.25, 1)';
+
+        stack.style.transition = `transform ${dur}ms ${easing}`;
+        peek.style.transition = `transform ${dur}ms ${easing}`;
+        stack.style.transform = `translate3d(0, ${H}px, 0)`;
+        peek.style.transform = 'translate3d(0, 0px, 0)';
+
+        let done = false;
+        const finish = () => {
+            if (done || (sig && sig.aborted)) return;
+            done = true;
+            window.spaNavigate(TARGET, { instant: true, back: true });
+        };
+        peek.addEventListener('transitionend', finish, { once: true });
+        setTimeout(finish, dur + 40);
+    }
+
     // Suppress synthetic click on a post/crumb link right after a drag gesture.
     document.addEventListener('click', (event) => {
         if (performance.now() < suppressClickUntil) {
@@ -130,8 +224,9 @@
         return Math.min(110, innerHeight * 0.14);
     }
 
-    function dragOffset(dy, T) {
-        if (dy >= 0) return dy <= T ? dy * 0.6 : T * 0.6 + (dy - T) * 0.25;
+    function dragOffset(dy) {
+        const H = peekH || innerHeight;
+        if (dy >= 0) return Math.min(dy * 0.92, H);
         const R = innerHeight * 0.12;
         return -R * (1 - 1 / ((-dy * 0.55) / R + 1));
     }
@@ -150,7 +245,9 @@
             return;
         }
         if (event.pointerType !== 'touch' || !event.isPrimary || blocked()) return;
+        removePeek();
         stack.classList.remove('is-settling');
+        stack.style.transition = '';
         touch = {
             id: event.pointerId,
             x0: event.clientX,
@@ -182,6 +279,7 @@
             }
             touch.decided = true;
             stack.classList.add('is-dragging');
+            ensurePeek();
         }
 
         touch.dy = dy;
@@ -192,7 +290,7 @@
             touch.buzzed = true;
             if (isAndroid && navigator.vibrate) navigator.vibrate(8);
         }
-        render(dragOffset(dy, T), p);
+        render(dragOffset(dy), p);
     }, on());
 
     document.addEventListener('pointerup', (event) => {
@@ -200,8 +298,9 @@
         const { dy, samples, decided } = touch;
         touch = null;
         if (decided) suppressClickUntil = performance.now() + 400;
-        if (decided && (dy >= threshold() || (dy >= 24 && velocity(samples) > 0.45))) {
-            go(true);
+        const v = velocity(samples);
+        if (decided && (dy >= threshold() || (dy >= 24 && v > 0.45))) {
+            commitSwipe(dy, v);
         } else {
             settle();
         }
@@ -287,6 +386,7 @@
 
     if (sig) {
         sig.addEventListener('abort', () => {
+            removePeek();
             clearTimeout(wheelTimer);
             clearTimeout(disarmTimer);
             cancelAnimationFrame(frame);
