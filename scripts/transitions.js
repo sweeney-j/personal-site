@@ -382,6 +382,8 @@
             });
         }
 
+        document.querySelectorAll('.swipe-peek').forEach((el) => el.remove());
+
         if (document.startViewTransition) {
             root.classList.toggle('vt-back', isBack);
             root.classList.toggle('vt-swipe', viaSwipe);

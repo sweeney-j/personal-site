@@ -1,6 +1,5 @@
 // Thoughts index (/thoughts/): swipe down at the top (or scroll up past the top) to
-// return to Home (/), mirroring scripts/home-gesture.js in reverse with the same
-// pre-staged GPU sheet, synchronous 1:1 pointermove tracking, and velocity-matched glide.
+// return to Home (/), using direct Touch Events so iOS Safari never cancels the drag.
 
 (function () {
     function initThoughtsGesture() {
@@ -31,7 +30,9 @@
         // ---- Guards ----
 
         function pageScrolls() {
-            return document.documentElement.scrollHeight > innerHeight + 2;
+            const content = stack.querySelector('.content');
+            const contentH = content ? content.offsetHeight : 0;
+            return contentH > innerHeight + 4;
         }
 
         function atTop() {
@@ -79,7 +80,6 @@
             peek = document.createElement('div');
             peek.className = 'swipe-peek';
             peek.setAttribute('aria-hidden', 'true');
-            peek.style.visibility = 'hidden';
             peek.appendChild(homeStack.cloneNode(true));
             document.body.appendChild(peek);
             peekH = peek.offsetHeight || innerHeight;
@@ -106,17 +106,14 @@
         function settle() {
             stack.classList.remove('is-dragging');
             stack.style.transition = '';
-            if (!stack.style.transform && (!peek || peek.style.visibility === 'hidden')) return;
+            if (!stack.style.transform) return;
             stack.classList.add('is-settling');
             if (peek) {
                 peek.style.transition = '';
                 peek.classList.add('is-settling');
                 const p = peek;
                 p.addEventListener('transitionend', () => {
-                    if (peek === p) {
-                        p.classList.remove('is-settling');
-                        p.style.visibility = 'hidden';
-                    }
+                    if (peek === p) p.classList.remove('is-settling');
                 }, { once: true });
             }
             setPositions(0);
@@ -198,13 +195,13 @@
             }
         }, on({ capture: true }));
 
-        // ---- Touch (Pointer Events) ----
+        // ---- Touch (Direct Touch Events) ----
 
-        const SLOP = 8;
+        const SLOP = 4;
         let touch = null;
 
         function threshold() {
-            return Math.min(100, innerHeight * 0.13);
+            return Math.min(96, innerHeight * 0.12);
         }
 
         function effOffset(effDy) {
@@ -221,42 +218,50 @@
             return dt > 0 ? (last.y - first.y) / dt : 0;
         }
 
-        document.addEventListener('pointerdown', (event) => {
-            if (touch && event.pointerId !== touch.id) {
-                touch = null;
-                settle();
+        document.addEventListener('touchstart', (event) => {
+            if (event.touches.length > 1) {
+                if (touch) {
+                    touch = null;
+                    settle();
+                }
                 return;
             }
-            if (event.pointerType !== 'touch' || !event.isPrimary || blocked()) return;
+            if (blocked()) return;
+            const t = event.touches[0];
             stagePeek();
             stack.classList.remove('is-settling');
             stack.style.transition = '';
             if (peek) {
                 peek.classList.remove('is-settling');
                 peek.style.transition = '';
-                peekH = peekH || peek.offsetHeight || innerHeight;
+                peekH = peek.offsetHeight || innerHeight;
                 peek.style.transform = `translate3d(0, ${-peekH}px, 0)`;
-                peek.style.visibility = 'visible';
             }
             touch = {
-                id: event.pointerId,
-                x0: event.clientX,
-                y0: event.clientY,
+                x0: t.clientX,
+                y0: t.clientY,
                 effDy: 0,
-                samples: [{ t: event.timeStamp, y: event.clientY }],
+                samples: [{ t: performance.now(), y: t.clientY }],
                 decided: false,
                 buzzed: false,
                 scrolls: pageScrolls(),
             };
-        }, on());
+        }, on({ passive: true }));
 
-        document.addEventListener('pointermove', (event) => {
-            if (!touch || event.pointerId !== touch.id) return;
-            const dx = event.clientX - touch.x0;
-            const dy = event.clientY - touch.y0;  // positive = downward (toward Home)
+        document.addEventListener('touchmove', (event) => {
+            if (!touch) return;
+            if (event.touches.length !== 1) {
+                touch = null;
+                settle();
+                return;
+            }
+            const t = event.touches[0];
+            const dx = t.clientX - touch.x0;
+            const dy = t.clientY - touch.y0;  // positive = downward (toward Home)
+            const now = performance.now();
 
-            touch.samples.push({ t: event.timeStamp, y: event.clientY });
-            while (touch.samples.length > 2 && event.timeStamp - touch.samples[0].t > 120) {
+            touch.samples.push({ t: now, y: t.clientY });
+            while (touch.samples.length > 2 && now - touch.samples[0].t > 120) {
                 touch.samples.shift();
             }
 
@@ -264,12 +269,13 @@
                 if (Math.hypot(dx, dy) < SLOP) return;
                 if (Math.abs(dx) > Math.abs(dy) * 1.5 || (touch.scrolls && dy < 0)) {
                     touch = null;
-                    if (peek) peek.style.visibility = 'hidden';
                     return;
                 }
                 touch.decided = true;
                 stack.classList.add('is-dragging');
             }
+
+            if (event.cancelable) event.preventDefault();
 
             const effDy = dy > 0 ? Math.max(0, dy - SLOP) : Math.min(0, dy + SLOP);
             touch.effDy = effDy;
@@ -280,41 +286,26 @@
                 if (isAndroid && navigator.vibrate) navigator.vibrate(8);
             }
             setPositions(effOffset(effDy));
-        }, on());
+        }, on({ passive: false }));
 
-        document.addEventListener('pointerup', (event) => {
-            if (!touch || event.pointerId !== touch.id) return;
+        document.addEventListener('touchend', () => {
+            if (!touch) return;
             const { effDy, samples, decided } = touch;
             touch = null;
             if (decided) suppressClickUntil = performance.now() + 400;
             const v = velocity(samples);
-            if (decided && (effDy >= threshold() || (effDy >= 16 && v > 0.42))) {
+            if (decided && (effDy >= threshold() || (effDy >= 14 && v > 0.35))) {
                 commitSwipe(effDy, v);
             } else {
                 settle();
             }
-        }, on());
+        }, on({ passive: true }));
 
-        document.addEventListener('pointercancel', (event) => {
-            if (!touch || event.pointerId !== touch.id) return;
+        document.addEventListener('touchcancel', () => {
+            if (!touch) return;
             touch = null;
             settle();
-        }, on());
-
-        const supportsTouchAction = typeof CSS !== 'undefined' && CSS.supports &&
-            CSS.supports('touch-action', 'pan-x pan-down pinch-zoom');
-        if (!supportsTouchAction) {
-            document.addEventListener('touchmove', (event) => {
-                if (!touch || event.touches.length !== 1 || !event.cancelable) return;
-                const t = event.touches[0];
-                const dx = t.clientX - touch.x0;
-                const dy = t.clientY - touch.y0;
-                if (touch.scrolls && dy < 0) return;
-                if (touch.decided || (Math.hypot(dx, dy) >= 6 && Math.abs(dx) <= Math.abs(dy) * 1.5)) {
-                    event.preventDefault();
-                }
-            }, on({ passive: false }));
-        }
+        }, on({ passive: true }));
 
         // ---- Wheel / trackpad (passive) ----
 
@@ -377,7 +368,10 @@
         addEventListener('scroll', updateTouchAction, on({ passive: true }));
         addEventListener('resize', () => {
             updateTouchAction();
-            if (peek) peekH = peek.offsetHeight || innerHeight;
+            if (peek) {
+                peekH = peek.offsetHeight || innerHeight;
+                if (!touch) peek.style.transform = `translate3d(0, ${-peekH}px, 0)`;
+            }
         }, on());
 
         if (sig) {

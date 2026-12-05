@@ -26,17 +26,22 @@
     font-display: swap;
 }
 
-/* Keep layout width identical whether a page scrolls or not, and clip gesture
-   transforms on body so wheel/touch nudges never spawn a transient scrollbar. */
-html {
-    overflow-y: auto;
-    scrollbar-gutter: stable;
+/* Desktop: keep layout width identical whether a page scrolls or not, and clip gesture
+   transforms on body so wheel nudges never spawn a transient scrollbar. */
+@media not all and (pointer: coarse) {
+    html {
+        overflow-y: auto;
+        scrollbar-gutter: stable;
+    }
+
+    body {
+        overflow-y: clip;
+    }
 }
 
 body {
     margin: 0;
     padding: 0 20px;
-    overflow-y: clip;
     background: var(--background);
     color: var(--text);
     font: 400 17px/1.65 "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
