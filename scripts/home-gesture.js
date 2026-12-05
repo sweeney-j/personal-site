@@ -88,6 +88,8 @@
                     peekY.className = 'swipe-peek swipe-peek--from-bottom';
                     peekY.setAttribute('aria-hidden', 'true');
                     peekY.appendChild(nextY.cloneNode(true));
+                    const cY = peekY.querySelector('.crumbs');
+                    if (cY) cY.classList.add('is-heading-home');
                     document.body.appendChild(peekY);
                     peekH = peekY.offsetHeight || stack.offsetHeight || innerHeight;
                     peekY.style.transform = `translate3d(0, ${peekH}px, 0)`;
@@ -102,6 +104,8 @@
                     peekX.className = 'swipe-peek swipe-peek--from-right';
                     peekX.setAttribute('aria-hidden', 'true');
                     peekX.appendChild(nextX.cloneNode(true));
+                    const cX = peekX.querySelector('.crumbs');
+                    if (cX) cX.classList.add('is-heading-home');
                     document.body.appendChild(peekX);
                     peekW = peekX.offsetWidth || innerWidth;
                     peekX.style.transform = `translate3d(${peekW}px, 0, 0)`;
@@ -113,6 +117,24 @@
             if ('requestIdleCallback' in window) requestIdleCallback(stagePeeks, { timeout: 200 });
             else setTimeout(stagePeeks, 40);
             window.addEventListener('spa:cached', stagePeeks, on());
+        }
+
+        function resetBold() {
+            link.classList.remove('is-target');
+            if (rightLink) rightLink.classList.remove('is-target');
+            for (const p of [peekY, peekX]) {
+                const c = p && p.querySelector('.crumbs');
+                if (c) c.classList.add('is-heading-home');
+            }
+        }
+
+        function updateSwipeBold(axis, eff, T) {
+            const isY = axis === 'y';
+            link.classList.toggle('is-target', isY && eff > 8);
+            if (rightLink) rightLink.classList.toggle('is-target', !isY && eff > 8);
+            const peek = isY ? peekY : peekX;
+            const c = peek && peek.querySelector('.crumbs');
+            if (c) c.classList.toggle('is-heading-home', eff < T * 0.45);
         }
 
         // ---- Rendering (GPU transform only) ----
@@ -136,6 +158,7 @@
         }
 
         function settle() {
+            resetBold();
             stack.classList.remove('is-dragging');
             stack.style.transition = '';
             if (!stack.style.transform) return;
@@ -158,6 +181,7 @@
         }, on());
 
         function reset() {
+            resetBold();
             removePeeks();
             stack.classList.remove('is-settling', 'is-dragging');
             stack.style.transition = '';
@@ -194,6 +218,11 @@
             if (locked) return;
             locked = true;
             cancelHint();
+
+            if (isY) link.classList.add('is-target');
+            else if (rightLink) rightLink.classList.add('is-target');
+            const peekCrumbs = peek.querySelector('.crumbs');
+            if (peekCrumbs) peekCrumbs.classList.remove('is-heading-home');
 
             const span = isY
                 ? (peekH || stack.offsetHeight || innerHeight)
@@ -342,6 +371,7 @@
             touch.eff = eff;
 
             const T = threshold(touch.axis);
+            updateSwipeBold(touch.axis, eff, T);
             if (eff >= T && !touch.buzzed) {
                 touch.buzzed = true;
                 if (isAndroid && navigator.vibrate) navigator.vibrate(8);

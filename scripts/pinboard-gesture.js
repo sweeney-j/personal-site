@@ -80,7 +80,10 @@
             }
         }
 
+        const crumbs = stack.querySelector('.crumbs');
+
         function settle() {
+            if (crumbs) crumbs.classList.remove('is-heading-home');
             stack.classList.remove('is-dragging');
             stack.style.transition = '';
             if (!stack.style.transform) return;
@@ -101,6 +104,7 @@
         }, on());
 
         function reset() {
+            if (crumbs) crumbs.classList.remove('is-heading-home');
             removePeek();
             stack.classList.remove('is-settling', 'is-dragging');
             stack.style.transition = '';
@@ -128,6 +132,7 @@
             }
             if (locked) return;
             locked = true;
+            if (crumbs) crumbs.classList.add('is-heading-home');
 
             const W = peekW || innerWidth;
             const curX = effOffset(Math.max(0, effDx));  // >= 0
@@ -259,6 +264,7 @@
             touch.effDx = effDx;
 
             const T = threshold();
+            if (crumbs) crumbs.classList.toggle('is-heading-home', effDx > 10);
             if (effDx >= T && !touch.buzzed) {
                 touch.buzzed = true;
                 if (isAndroid && navigator.vibrate) navigator.vibrate(8);

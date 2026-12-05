@@ -106,8 +106,8 @@ hr {
     border: 0;
 }
 
-/* Breadcrumb header on every page below home: "Jed Sweeney / Thoughts". Ancestors are
-   links; the current page is plain text. */
+/* Breadcrumb header on every page below home: "Home / Thoughts". Ancestors are
+   muted links; the current page is bold, shifting toward the target page as you swipe. */
 
 .crumbs {
     display: flex;
@@ -122,15 +122,28 @@ hr {
     display: inline-block;
     padding: 10px 0;
     margin: -10px 0;
-    color: var(--text);
-    font-weight: 600;
-    text-decoration: none;
-}
-
-.crumbs a ~ a,
-.crumbs [aria-current] {
     color: var(--muted);
     font-weight: 400;
+    text-decoration: none;
+    transition: color 160ms ease;
+}
+
+.crumbs [aria-current] {
+    color: var(--text);
+    font-weight: 600;
+    transition: color 160ms ease;
+}
+
+.crumbs.is-leaving-current [aria-current],
+.crumbs.is-heading-home [aria-current] {
+    color: var(--muted);
+    font-weight: 400;
+}
+
+.crumbs a.is-target,
+.crumbs.is-heading-home a[href="/"] {
+    color: var(--text);
+    font-weight: 600;
 }
 
 .crumbs span[aria-hidden] {
@@ -138,6 +151,7 @@ hr {
 }
 
 .crumbs a:hover {
+    color: var(--text);
     text-decoration: underline;
     text-decoration-color: var(--border);
 }
@@ -270,6 +284,11 @@ body.pinboard.has-h-gesture {
     color: var(--text);
 }
 
+.home-footer a.is-target {
+    color: var(--text);
+    font-weight: 600;
+}
+
 /* Swiss typographic spatial bearings in native Instrument Sans (zero SVG):
    ↓ Thoughts (below), → Pinboard (right), ↑ Home from Thoughts, ← Home from Pinboard.
    Scoped to .thoughts-stack / .pinboard-stack so .swipe-peek previews match post-swap 1:1. */
@@ -316,26 +335,30 @@ body.thoughts:not(.has-gesture):not(.at-top) .thoughts-stack .crumbs a[href="/"]
 
 @media (prefers-reduced-motion: no-preference) {
     .home-next:hover::after,
-    .home-next:focus-visible::after {
+    .home-next:focus-visible::after,
+    .home-next.is-target::after {
         color: var(--text);
         transform: translate3d(0, 2.5px, 0);
     }
 
     .home-right:hover::after,
-    .home-right:focus-visible::after {
+    .home-right:focus-visible::after,
+    .home-right.is-target::after {
         color: var(--text);
         transform: translate3d(2.5px, 0, 0);
     }
 
     .thoughts-stack .crumbs a[href="/"]:hover::before,
-    .thoughts-stack .crumbs a[href="/"]:focus-visible::before {
+    .thoughts-stack .crumbs a[href="/"]:focus-visible::before,
+    .thoughts-stack .crumbs.is-heading-home a[href="/"]::before {
         color: var(--text);
         opacity: 1;
         transform: translate3d(0, -2.5px, 0);
     }
 
     .pinboard-stack .crumbs a[href="/"]:hover::before,
-    .pinboard-stack .crumbs a[href="/"]:focus-visible::before {
+    .pinboard-stack .crumbs a[href="/"]:focus-visible::before,
+    .pinboard-stack .crumbs.is-heading-home a[href="/"]::before {
         color: var(--text);
         transform: translate3d(-2.5px, 0, 0);
     }

@@ -399,6 +399,25 @@
 
         document.querySelectorAll('.swipe-peek').forEach((el) => el.remove());
 
+        // Shift bold onto whichever destination we are heading toward on outgoing snapshot.
+        const crumbs = document.querySelector('.crumbs');
+        if (toPath === '/') {
+            if (crumbs) crumbs.classList.add('is-heading-home');
+        } else if (toPath === '/thoughts/') {
+            const next = document.querySelector('.home-next');
+            if (next) next.classList.add('is-target');
+            const crumbThoughts = crumbs && crumbs.querySelector('a[href="/thoughts/"]');
+            if (crumbThoughts) {
+                crumbs.classList.add('is-leaving-current');
+                crumbThoughts.classList.add('is-target');
+            }
+        } else if (toPath === '/pinboard/') {
+            const right = document.querySelector('.home-right');
+            if (right) right.classList.add('is-target');
+        } else if (crumbs) {
+            crumbs.classList.add('is-leaving-current');
+        }
+
         if (document.startViewTransition) {
             root.classList.toggle('vt-back', direction === 'up');
             root.classList.toggle('vt-right', direction === 'right');
