@@ -21,15 +21,28 @@
         let p = u.pathname;
         if (p === '/index.html') p = '/';
         else if (p === '/thoughts' || p === '/thoughts/index.html') p = '/thoughts/';
+        else if (p === '/pinboard' || p === '/pinboard/index.html') p = '/pinboard/';
         else if (p.startsWith('/thoughts/') && p.endsWith('.html')) p = p.slice(0, -5);
         return p;
     }
 
-    function depth(input) {
+    function coords(input) {
         const p = canonPath(input);
-        if (p === '/' || p === '/404.html') return 0;
-        if (p === '/thoughts/') return 1;
-        return 2;
+        if (p === '/' || p === '/404.html') return [0, 0];
+        if (p === '/pinboard/') return [1, 0];
+        if (p === '/thoughts/') return [0, 1];
+        return [0, 2];
+    }
+
+    function resolveDir(fromPath, toPath, dir, back) {
+        if (dir) return dir;
+        if (back === true) return 'up';
+        const [fx, fy] = coords(fromPath);
+        const [tx, ty] = coords(toPath);
+        if (tx > fx) return 'right';
+        if (tx < fx) return 'left';
+        if (ty < fy) return 'up';
+        return 'down';
     }
 
     function styleKey(href) {
@@ -139,7 +152,7 @@
         doc.querySelectorAll('script[src]').forEach((s) => {
             const src = s.getAttribute('src');
             if (src.includes('/transitions.js')) return;
-            if (src.includes('/home-gesture.js') || src.includes('/thoughts-gesture.js')) {
+            if (src.includes('/home-gesture.js') || src.includes('/thoughts-gesture.js') || src.includes('/pinboard-gesture.js')) {
                 warmResidentScript(src);
             } else {
                 preloadAsset(src, 'script');
@@ -185,14 +198,15 @@
         prefetch(here);
         if (here === '/') {
             prefetch('/thoughts/');
-        } else if (here === '/thoughts/') {
+            prefetch('/pinboard/');
+        } else if (here === '/thoughts/' || here === '/pinboard/') {
             prefetch('/');
         }
         idle(() => {
             if (here === '/thoughts/') {
                 const postLinks = Array.from(document.querySelectorAll('.posts a[href^="/thoughts/"]')).slice(0, 5);
                 postLinks.forEach((a) => prefetch(a.getAttribute('href')));
-            } else if (here !== '/') {
+            } else if (here !== '/' && here !== '/pinboard/') {
                 prefetch('/thoughts/');
                 prefetch('/');
             }
@@ -241,6 +255,7 @@
         if (!src) return null;
         if (src.includes('/home-gesture.js') && window.__initHomeGesture) return window.__initHomeGesture;
         if (src.includes('/thoughts-gesture.js') && window.__initThoughtsGesture) return window.__initThoughtsGesture;
+        if (src.includes('/pinboard-gesture.js') && window.__initPinboardGesture) return window.__initPinboardGesture;
         return null;
     }
 
@@ -342,14 +357,14 @@
     let currentPath = canonPath(location.href);
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-    function finishNavigation(doc, { toPath, fromPath, viaSwipe, back, instant, push, restoreY }) {
+    function finishNavigation(doc, { toPath, fromPath, viaSwipe, dir, back, instant, push, restoreY }) {
         const refresh = doc.head.querySelector('meta[http-equiv="refresh" i]');
         if (refresh) {
             const m = (refresh.getAttribute('content') || '').match(/url=(.+)$/i);
-            if (m) return performNavigation(m[1].trim(), { viaSwipe, back, instant, push, scrollY: restoreY });
+            if (m) return performNavigation(m[1].trim(), { viaSwipe, dir, back, instant, push, scrollY: restoreY });
         }
 
-        const isBack = back !== null ? back : depth(toPath) < depth(fromPath);
+        const direction = resolveDir(fromPath, toPath, dir, back);
         const navKind = push ? 'push' : 'pop';
         const root = document.documentElement;
         const sync = canSwapSync(doc);
@@ -385,7 +400,9 @@
         document.querySelectorAll('.swipe-peek').forEach((el) => el.remove());
 
         if (document.startViewTransition) {
-            root.classList.toggle('vt-back', isBack);
+            root.classList.toggle('vt-back', direction === 'up');
+            root.classList.toggle('vt-right', direction === 'right');
+            root.classList.toggle('vt-left', direction === 'left');
             root.classList.toggle('vt-swipe', viaSwipe);
 
             // Purely synchronous callback when assets are warm: zero frozen frames!
@@ -402,7 +419,7 @@
             vt.finished.finally(() => {
                 if (activeVT === vt) {
                     activeVT = null;
-                    root.classList.remove('vt-back', 'vt-swipe');
+                    root.classList.remove('vt-back', 'vt-right', 'vt-left', 'vt-swipe');
                 }
                 launch();
                 scheduleNeighborPrefetches();
@@ -411,10 +428,13 @@
         }
 
         // Fallback for browsers without document.startViewTransition.
+        const dirClass = direction === 'up' ? 'is-back'
+            : direction === 'right' ? 'is-right'
+            : direction === 'left' ? 'is-left' : 'is-forward';
         let ghost = null;
         if (!reducedMotion.matches) {
             ghost = document.createElement('div');
-            ghost.className = 'spa-ghost ' + (isBack ? 'is-back' : 'is-forward') + (viaSwipe ? ' is-swipe' : '');
+            ghost.className = 'spa-ghost ' + dirClass + (viaSwipe ? ' is-swipe' : '');
             ghost.setAttribute('aria-hidden', 'true');
             Array.from(document.body.childNodes).forEach((n) => {
                 if (n.nodeName !== 'SCRIPT') ghost.appendChild(n.cloneNode(true));
@@ -424,13 +444,13 @@
 
         const afterSwap = () => {
             if (ghost) {
-                const enterClass = 'spa-enter ' + (isBack ? 'is-back' : 'is-forward') + (viaSwipe ? ' is-swipe' : '');
-                const target = document.querySelector('.home-stack, .thoughts-stack, .content');
+                const enterClass = 'spa-enter ' + dirClass + (viaSwipe ? ' is-swipe' : '');
+                const target = document.querySelector('.home-stack, .thoughts-stack, .pinboard-stack, .content');
                 if (target) target.classList.add(...enterClass.split(' '));
                 document.body.appendChild(ghost);
                 const cleanup = () => {
                     ghost.remove();
-                    if (target) target.classList.remove('spa-enter', 'is-back', 'is-forward', 'is-swipe');
+                    if (target) target.classList.remove('spa-enter', 'is-back', 'is-right', 'is-left', 'is-forward', 'is-swipe');
                     launch();
                     scheduleNeighborPrefetches();
                 };
@@ -451,7 +471,7 @@
         return applyDocumentAsync(doc, navKind, restoreY).then(afterSwap);
     }
 
-    function performNavigation(targetUrl, { viaSwipe = false, back = null, instant = false, push = true, scrollY: restoreY = 0 } = {}) {
+    function performNavigation(targetUrl, { viaSwipe = false, dir = null, back = null, instant = false, push = true, scrollY: restoreY = 0 } = {}) {
         const seq = ++navSeq;
         const fromPath = currentPath;
         const toPath = canonPath(targetUrl);
@@ -467,7 +487,7 @@
         const cachedHtml = rawHtmlCache.get(toPath);
         if (cachedHtml) {
             const doc = new DOMParser().parseFromString(cachedHtml, 'text/html');
-            return finishNavigation(doc, { toPath, fromPath, viaSwipe, back, instant, push, restoreY });
+            return finishNavigation(doc, { toPath, fromPath, viaSwipe, dir, back, instant, push, restoreY });
         }
 
         return prefetch(toPath).then((entry) => {
@@ -477,7 +497,7 @@
                 return;
             }
             const doc = new DOMParser().parseFromString(entry.html, 'text/html');
-            return finishNavigation(doc, { toPath, fromPath, viaSwipe, back, instant, push, restoreY });
+            return finishNavigation(doc, { toPath, fromPath, viaSwipe, dir, back, instant, push, restoreY });
         });
     }
 

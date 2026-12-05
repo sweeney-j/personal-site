@@ -1,8 +1,9 @@
-// Home page: swipe up (or scroll down, or press ↓) to go to Thoughts, like an app.
-//
-// Uses direct Touch Events (touchstart / non-passive touchmove / touchend) with a 4px
-// axis-lock threshold so iOS Safari's very first post-slop touchmove is cancelled via
-// preventDefault() before WebKit can claim or cancel the gesture.
+// Home page: 2D spatial gestures to Thoughts (/thoughts/, below) and Pinboard
+// (/pinboard/, to the right):
+//   - Touch: drag up -> Thoughts rises from the bottom; drag left -> Pinboard slides in
+//     from the right (both pre-staged offscreen on idle for 120fps 1:1 tracking).
+//   - Wheel / trackpad: scroll down -> Thoughts; scroll right -> Pinboard (8px threshold).
+//   - Keyboard: ArrowDown / PageDown / Space / j -> Thoughts; ArrowRight / l -> Pinboard.
 
 (function () {
     function initHomeGesture() {
@@ -11,7 +12,10 @@
         const link = document.querySelector('.home-next');
         if (!stack || !intro || !link) return;
 
-        const TARGET = link.getAttribute('href');
+        const THOUGHTS = link.getAttribute('href') || '/thoughts/';
+        const rightLink = document.querySelector('.home-right');
+        const PINBOARD = (rightLink && rightLink.getAttribute('href')) || '/pinboard/';
+
         const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
         const coarse = matchMedia('(pointer: coarse)');
         const isAndroid = /Android/i.test(navigator.userAgent);
@@ -19,8 +23,10 @@
         const on = (opts) => (sig ? { ...(opts || {}), signal: sig } : opts);
 
         let locked = false;
-        let peek = null;
+        let peekY = null;
         let peekH = 0;
+        let peekX = null;
+        let peekW = 0;
 
         function session(key, value) {
             try {
@@ -32,8 +38,6 @@
 
         // ---- Guards ----
 
-        // Compare against stack.offsetHeight as well as innerHeight so small 100svh vs
-        // innerHeight differences around iOS Safari's floating bar never block gestures.
         function pageScrolls() {
             const base = Math.max(innerHeight, stack.offsetHeight || 0);
             return document.documentElement.scrollHeight > base + 8;
@@ -64,44 +68,69 @@
             }
         }
 
-        // ---- Pre-staged destination sheet (.swipe-peek) ----
+        // ---- Pre-staged destination sheets (.swipe-peek) ----
 
-        function removePeek() {
-            if (peek) {
-                peek.remove();
-                peek = null;
+        function removePeeks() {
+            if (peekY) { peekY.remove(); peekY = null; }
+            if (peekX) { peekX.remove(); peekX = null; }
+        }
+
+        function stagePeeks() {
+            if (reducedMotion.matches || !window.spaGetCachedDoc) return;
+            if (sig && sig.aborted) return;
+
+            if (!peekY) {
+                const docY = window.spaGetCachedDoc(THOUGHTS);
+                const nextY = docY && docY.querySelector('.thoughts-stack');
+                if (nextY) {
+                    peekY = document.createElement('div');
+                    peekY.className = 'swipe-peek';
+                    peekY.setAttribute('aria-hidden', 'true');
+                    peekY.appendChild(nextY.cloneNode(true));
+                    document.body.appendChild(peekY);
+                    peekH = peekY.offsetHeight || stack.offsetHeight || innerHeight;
+                    peekY.style.transform = `translate3d(0, ${peekH}px, 0)`;
+                }
+            }
+
+            if (!peekX) {
+                const docX = window.spaGetCachedDoc(PINBOARD);
+                const nextX = docX && docX.querySelector('.pinboard-stack');
+                if (nextX) {
+                    peekX = document.createElement('div');
+                    peekX.className = 'swipe-peek';
+                    peekX.setAttribute('aria-hidden', 'true');
+                    peekX.appendChild(nextX.cloneNode(true));
+                    document.body.appendChild(peekX);
+                    peekW = peekX.offsetWidth || innerWidth;
+                    peekX.style.transform = `translate3d(${peekW}px, 0, 0)`;
+                }
             }
         }
 
-        function stagePeek() {
-            if (peek || reducedMotion.matches || !window.spaGetCachedDoc) return;
-            if (sig && sig.aborted) return;
-            const doc = window.spaGetCachedDoc(TARGET);
-            const nextStack = doc && doc.querySelector('.thoughts-stack');
-            if (!nextStack) return;
-            peek = document.createElement('div');
-            peek.className = 'swipe-peek';
-            peek.setAttribute('aria-hidden', 'true');
-            peek.appendChild(nextStack.cloneNode(true));
-            document.body.appendChild(peek);
-            peekH = peek.offsetHeight || stack.offsetHeight || innerHeight;
-            peek.style.transform = `translate3d(0, ${peekH}px, 0)`;
-        }
-
         if (coarse.matches && !reducedMotion.matches) {
-            if ('requestIdleCallback' in window) requestIdleCallback(stagePeek, { timeout: 200 });
-            else setTimeout(stagePeek, 40);
-            window.addEventListener('spa:cached', stagePeek, on());
+            if ('requestIdleCallback' in window) requestIdleCallback(stagePeeks, { timeout: 200 });
+            else setTimeout(stagePeeks, 40);
+            window.addEventListener('spa:cached', stagePeeks, on());
         }
 
-        // ---- Rendering (GPU transform only; zero paint invalidation) ----
+        // ---- Rendering (GPU transform only) ----
 
-        function setPositions(y) {
+        function setPositionsY(y) {
             if (reducedMotion.matches) return;
             stack.style.transform = y ? `translate3d(0, ${y.toFixed(1)}px, 0)` : '';
-            if (peek) {
+            if (peekY) {
                 const py = y <= 0 ? peekH + y : peekH;
-                peek.style.transform = `translate3d(0, ${py.toFixed(1)}px, 0)`;
+                peekY.style.transform = `translate3d(0, ${py.toFixed(1)}px, 0)`;
+            }
+        }
+
+        function setPositionsX(x) {
+            if (reducedMotion.matches) return;
+            stack.style.transform = x ? `translate3d(${x.toFixed(1)}px, 0, 0)` : '';
+            if (peekX) {
+                const px = x <= 0 ? peekW + x : peekW;
+                peekX.style.transform = `translate3d(${px.toFixed(1)}px, 0, 0)`;
             }
         }
 
@@ -110,15 +139,17 @@
             stack.style.transition = '';
             if (!stack.style.transform) return;
             stack.classList.add('is-settling');
-            if (peek) {
-                peek.style.transition = '';
-                peek.classList.add('is-settling');
-                const p = peek;
+            for (const p of [peekY, peekX]) {
+                if (!p) continue;
+                p.style.transition = '';
+                p.classList.add('is-settling');
                 p.addEventListener('transitionend', () => {
-                    if (peek === p) p.classList.remove('is-settling');
+                    p.classList.remove('is-settling');
                 }, { once: true });
             }
-            setPositions(0);
+            stack.style.transform = '';
+            if (peekY) peekY.style.transform = `translate3d(0, ${peekH}px, 0)`;
+            if (peekX) peekX.style.transform = `translate3d(${peekW}px, 0, 0)`;
         }
 
         stack.addEventListener('transitionend', (event) => {
@@ -126,49 +157,57 @@
         }, on());
 
         function reset() {
-            removePeek();
+            removePeeks();
             stack.classList.remove('is-settling', 'is-dragging');
             stack.style.transition = '';
             stack.style.transform = '';
             locked = false;
             touch = null;
-            wheelAcc = 0;
+            wheelAccY = 0;
+            wheelAccX = 0;
         }
 
-        function go(viaSwipe) {
+        function go(target, dir, viaSwipe) {
             if (locked) return;
             locked = true;
             cancelHint();
-            removePeek();
+            removePeeks();
             if (window.spaNavigate) {
-                window.spaNavigate(TARGET, { viaSwipe });
+                window.spaNavigate(target, { viaSwipe, dir });
                 return;
             }
             if (viaSwipe) session('nav', 'swipe');
-            location.assign(TARGET);
+            location.assign(target);
         }
 
-        function commitSwipe(effDy, v) {
+        function commitSwipe(axis, eff, v) {
+            const isY = axis === 'y';
+            const target = isY ? THOUGHTS : PINBOARD;
+            const dir = isY ? 'down' : 'right';
+            const peek = isY ? peekY : peekX;
+
             if (!peek || reducedMotion.matches || !window.spaNavigate) {
-                go(true);
+                go(target, dir, true);
                 return;
             }
             if (locked) return;
             locked = true;
             cancelHint();
 
-            const H = peekH || stack.offsetHeight || innerHeight;
-            const curY = effOffset(Math.max(0, effDy));  // <= 0
-            const rem = Math.max(0, H + curY);
+            const span = isY
+                ? (peekH || stack.offsetHeight || innerHeight)
+                : (peekW || innerWidth);
+            const cur = -Math.min(Math.max(0, eff), span);  // <= 0
+            const rem = Math.max(0, span + cur);
             if (rem < 2) {
-                window.spaNavigate(TARGET, { instant: true });
+                window.spaNavigate(target, { instant: true, dir });
                 return;
             }
 
             stack.classList.remove('is-settling');
             peek.classList.remove('is-settling');
 
-            const frac = rem / H;
+            const frac = rem / span;
             const baseDur = Math.round(210 + 170 * frac);   // 210..380ms
             const dur = v > 0.5
                 ? Math.round(Math.min(baseDur, Math.max(170, (rem / v) * 1.3)))
@@ -179,14 +218,16 @@
 
             stack.style.transition = `transform ${dur}ms ${easing}`;
             peek.style.transition = `transform ${dur}ms ${easing}`;
-            stack.style.transform = `translate3d(0, ${-H}px, 0)`;
-            peek.style.transform = 'translate3d(0, 0px, 0)';
+            stack.style.transform = isY
+                ? `translate3d(0, ${-span}px, 0)`
+                : `translate3d(${-span}px, 0, 0)`;
+            peek.style.transform = 'translate3d(0px, 0px, 0)';
 
             let done = false;
             const finish = () => {
                 if (done || (sig && sig.aborted)) return;
                 done = true;
-                window.spaNavigate(TARGET, { instant: true });
+                window.spaNavigate(target, { instant: true, dir });
             };
             peek.addEventListener('transitionend', finish, { once: true });
             setTimeout(finish, dur + 35);
@@ -201,27 +242,28 @@
             }
         }, on({ capture: true }));
 
-        // ---- Touch (Direct Touch Events for rock-solid iOS Safari + Android support) ----
+        // ---- Touch (2D Direct Touch Events) ----
 
         const SLOP = 4;
         let touch = null;
 
-        function threshold() {
-            return Math.min(96, innerHeight * 0.12);
+        function threshold(axis) {
+            return Math.min(96, (axis === 'y' ? innerHeight : innerWidth) * 0.12);
         }
 
-        function effOffset(effDy) {
-            const H = peekH || innerHeight;
-            if (effDy >= 0) return -Math.min(effDy, H);
-            const R = innerHeight * 0.12;
-            return R * (1 - 1 / ((-effDy * 0.55) / R + 1));
+        function effOffset(axis, eff) {
+            const span = axis === 'y' ? (peekH || innerHeight) : (peekW || innerWidth);
+            if (eff >= 0) return -Math.min(eff, span);
+            const R = span * 0.12;
+            return R * (1 - 1 / ((-eff * 0.55) / R + 1));
         }
 
-        function velocity(samples) {
+        function velocity(samples, axis) {
             const last = samples[samples.length - 1];
             const first = samples.find((s) => last.t - s.t <= 80) || last;
             const dt = last.t - first.t;
-            return dt > 0 ? (first.y - last.y) / dt : 0;
+            if (dt <= 0) return 0;
+            return axis === 'y' ? (first.y - last.y) / dt : (first.x - last.x) / dt;
         }
 
         document.addEventListener('touchstart', (event) => {
@@ -235,21 +277,27 @@
             if (blocked()) return;
             const t = event.touches[0];
             cancelHint();
-            stagePeek();
+            stagePeeks();
             stack.classList.remove('is-settling');
             stack.style.transition = '';
-            if (peek) {
-                peek.classList.remove('is-settling');
-                peek.style.transition = '';
-                peekH = peek.offsetHeight || stack.offsetHeight || innerHeight;
-                peek.style.transform = `translate3d(0, ${peekH}px, 0)`;
+            if (peekY) {
+                peekY.classList.remove('is-settling');
+                peekY.style.transition = '';
+                peekH = peekY.offsetHeight || stack.offsetHeight || innerHeight;
+                peekY.style.transform = `translate3d(0, ${peekH}px, 0)`;
+            }
+            if (peekX) {
+                peekX.classList.remove('is-settling');
+                peekX.style.transition = '';
+                peekW = peekX.offsetWidth || innerWidth;
+                peekX.style.transform = `translate3d(${peekW}px, 0, 0)`;
             }
             touch = {
                 x0: t.clientX,
                 y0: t.clientY,
-                effDy: 0,
-                samples: [{ t: performance.now(), y: t.clientY }],
-                decided: false,
+                axis: null,   // 'y' | 'x'
+                eff: 0,
+                samples: [{ t: performance.now(), x: t.clientX, y: t.clientY }],
                 buzzed: false,
             };
         }, on({ passive: true }));
@@ -262,46 +310,56 @@
                 return;
             }
             const t = event.touches[0];
-            const dx = t.clientX - touch.x0;
-            const dy = touch.y0 - t.clientY;  // positive = upward
+            const leftDx = touch.x0 - t.clientX;   // positive = finger moving LEFT (revealing Pinboard on right)
+            const upDy = touch.y0 - t.clientY;     // positive = finger moving UP (revealing Thoughts below)
             const now = performance.now();
 
-            touch.samples.push({ t: now, y: t.clientY });
+            touch.samples.push({ t: now, x: t.clientX, y: t.clientY });
             while (touch.samples.length > 2 && now - touch.samples[0].t > 120) {
                 touch.samples.shift();
             }
 
-            if (!touch.decided) {
-                if (Math.hypot(dx, dy) < SLOP) return;
-                if (Math.abs(dx) > Math.abs(dy) * 1.5) {
-                    touch = null;
-                    return;
+            if (!touch.axis) {
+                if (Math.hypot(leftDx, upDy) < SLOP) return;
+                if (Math.abs(leftDx) > Math.abs(upDy)) {
+                    // Leave left-edge rightward swipe to iOS Safari's native Back gesture.
+                    if (touch.x0 < 24 && leftDx < 0) {
+                        touch = null;
+                        return;
+                    }
+                    touch.axis = 'x';
+                } else {
+                    touch.axis = 'y';
                 }
-                touch.decided = true;
                 stack.classList.add('is-dragging');
             }
 
             if (event.cancelable) event.preventDefault();
 
-            const effDy = dy > 0 ? Math.max(0, dy - SLOP) : Math.min(0, dy + SLOP);
-            touch.effDy = effDy;
+            const raw = touch.axis === 'y' ? upDy : leftDx;
+            const eff = raw > 0 ? Math.max(0, raw - SLOP) : Math.min(0, raw + SLOP);
+            touch.eff = eff;
 
-            const T = threshold();
-            if (effDy >= T && !touch.buzzed) {
+            const T = threshold(touch.axis);
+            if (eff >= T && !touch.buzzed) {
                 touch.buzzed = true;
                 if (isAndroid && navigator.vibrate) navigator.vibrate(8);
             }
-            setPositions(effOffset(effDy));
+
+            const pos = effOffset(touch.axis, eff);
+            if (touch.axis === 'y') setPositionsY(pos);
+            else setPositionsX(pos);
         }, on({ passive: false }));
 
         document.addEventListener('touchend', () => {
             if (!touch) return;
-            const { effDy, samples, decided } = touch;
+            const { axis, eff, samples } = touch;
             touch = null;
-            if (decided) suppressClickUntil = performance.now() + 400;
-            const v = velocity(samples);
-            if (decided && (effDy >= threshold() || (effDy >= 14 && v > 0.35))) {
-                commitSwipe(effDy, v);
+            if (!axis) return;
+            suppressClickUntil = performance.now() + 400;
+            const v = velocity(samples, axis);
+            if (eff >= threshold(axis) || (eff >= 14 && v > 0.35)) {
+                commitSwipe(axis, eff, v);
             } else {
                 settle();
             }
@@ -313,9 +371,10 @@
             settle();
         }, on({ passive: true }));
 
-        // ---- Wheel / trackpad (passive) ----
+        // ---- Wheel / trackpad (2D passive: scroll down -> Thoughts, scroll right -> Pinboard) ----
 
-        let wheelAcc = 0;
+        let wheelAccY = 0;
+        let wheelAccX = 0;
         let wheelTimer = 0;
 
         const WHEEL_THRESHOLD = 8;
@@ -332,13 +391,19 @@
 
         function wheelReset() {
             clearTimeout(wheelTimer);
-            wheelAcc = 0;
+            wheelAccY = 0;
+            wheelAccX = 0;
         }
 
         addEventListener('wheel', (event) => {
             if (event.ctrlKey) return;
-            if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
-            const d = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1);
+            const scaleY = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1;
+            const scaleX = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerWidth : 1;
+            const dy = event.deltaY * scaleY;
+            const dx = event.deltaX * scaleX;
+            const horiz = Math.abs(dx) > Math.abs(dy);
+            const d = horiz ? dx : dy;
+
             if (wheelDisarmed) {
                 if (d > 0) {
                     clearTimeout(disarmTimer);
@@ -355,11 +420,21 @@
                 return;
             }
             cancelHint();
-            wheelAcc += d;
             clearTimeout(wheelTimer);
-            if (wheelAcc >= WHEEL_THRESHOLD) {
-                go(false);
-                return;
+            if (horiz) {
+                wheelAccY = 0;
+                wheelAccX += dx;
+                if (wheelAccX >= WHEEL_THRESHOLD) {
+                    go(PINBOARD, 'right', false);
+                    return;
+                }
+            } else {
+                wheelAccX = 0;
+                wheelAccY += dy;
+                if (wheelAccY >= WHEEL_THRESHOLD) {
+                    go(THOUGHTS, 'down', false);
+                    return;
+                }
             }
             wheelTimer = setTimeout(wheelReset, 180);
         }, on({ passive: true }));
@@ -368,12 +443,17 @@
 
         addEventListener('keydown', (event) => {
             if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-            if (!['ArrowDown', 'PageDown', ' ', 'j'].includes(event.key)) return;
             const el = event.target;
             if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
             if (blocked()) return;
-            event.preventDefault();
-            go(false);
+
+            if (['ArrowDown', 'PageDown', ' ', 'j'].includes(event.key)) {
+                event.preventDefault();
+                go(THOUGHTS, 'down', false);
+            } else if (['ArrowRight', 'l'].includes(event.key)) {
+                event.preventDefault();
+                go(PINBOARD, 'right', false);
+            }
         }, on());
 
         // ---- Hint (once per session) ----
@@ -402,16 +482,20 @@
         updateTouchAction();
         addEventListener('resize', () => {
             updateTouchAction();
-            if (peek) {
-                peekH = peek.offsetHeight || innerHeight;
-                if (!touch) peek.style.transform = `translate3d(0, ${peekH}px, 0)`;
+            if (peekY) {
+                peekH = peekY.offsetHeight || innerHeight;
+                if (!touch) peekY.style.transform = `translate3d(0, ${peekH}px, 0)`;
+            }
+            if (peekX) {
+                peekW = peekX.offsetWidth || innerWidth;
+                if (!touch) peekX.style.transform = `translate3d(${peekW}px, 0, 0)`;
             }
         }, on());
 
         if (sig) {
             sig.addEventListener('abort', () => {
                 cancelHint();
-                removePeek();
+                removePeeks();
                 clearTimeout(wheelTimer);
                 clearTimeout(disarmTimer);
             }, { once: true });

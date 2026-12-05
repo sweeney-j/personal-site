@@ -26,6 +26,10 @@
     font-display: swap;
 }
 
+html {
+    overflow-x: clip;
+}
+
 /* Desktop: keep layout width identical whether a page scrolls or not, and clip gesture
    transforms on body so wheel nudges never spawn a transient scrollbar. */
 @media not all and (pointer: coarse) {
@@ -42,6 +46,7 @@
 body {
     margin: 0;
     padding: 0 20px;
+    overflow-x: clip;
     background: var(--background);
     color: var(--text);
     font: 400 17px/1.65 "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
@@ -139,14 +144,20 @@ hr {
    .home-stack is what follows the finger when swiping up (scripts/home-gesture.js). */
 
 html:has(body.home),
-body.home {
+body.home,
+html:has(body.pinboard),
+body.pinboard {
     overscroll-behavior: none;
 }
 
-/* Set by home-gesture.js while the page doesn't scroll: vertical drags go to the
-   script, horizontal panning and pinch-zoom stay native. */
+/* Set by home-gesture.js while the page doesn't scroll: vertical & horizontal single-finger
+   swipes go to the script, while two-finger pinch-zoom stays native. */
 body.home.has-gesture {
-    touch-action: pan-x pinch-zoom;
+    touch-action: pinch-zoom;
+}
+
+body.pinboard.has-h-gesture {
+    touch-action: pan-y pinch-zoom;
 }
 
 .home-stack {
@@ -156,19 +167,28 @@ body.home.has-gesture {
     min-height: 100svh;
 }
 
+.pinboard-stack {
+    min-height: 100vh;
+    min-height: 100svh;
+    box-sizing: border-box;
+}
+
 .home-stack.is-gpu,
 .thoughts-stack.is-gpu,
-.home-stack.is-dragging {
+.pinboard-stack.is-gpu,
+.home-stack.is-dragging,
+.pinboard-stack.is-dragging {
     will-change: transform;
     backface-visibility: hidden;
 }
 
-.home-stack.is-settling {
+.home-stack.is-settling,
+.pinboard-stack.is-settling {
     transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Live interactive preview of the destination screen attached to the current screen
-   during a touch swipe (scripts/home-gesture.js & scripts/thoughts-gesture.js). */
+   during a touch swipe (scripts/home-gesture.js, thoughts-gesture.js, pinboard-gesture.js). */
 .swipe-peek {
     position: fixed;
     top: 0;
@@ -199,6 +219,10 @@ body.home.has-gesture {
     padding: 0;
 }
 
+.home-copy {
+    width: 100%;
+}
+
 .home-intro h1 {
     margin: 0;
     font-size: 22px;
@@ -207,7 +231,16 @@ body.home.has-gesture {
     letter-spacing: inherit;
 }
 
+.home-intro p {
+    margin: 10px 0 0;
+    font-size: 17px;
+    line-height: 1.65;
+}
+
 .home-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
     width: 100%;
     padding: 24px 0 32px;
     padding-bottom: max(32px, calc(env(safe-area-inset-bottom) + 20px));
@@ -236,9 +269,11 @@ body.home.has-gesture {
     50% { transform: translateY(-6px); }
 }
 
-/* Page transitions (see scripts/transitions.js): the old page slides up and out while
-   the new one rises from below, like scrolling down to it. "back" reverses it.
-   With reduced motion, pages crossfade quickly. */
+/* 2D spatial page transitions (see scripts/transitions.js):
+   - Default ("down"): slides up (Home -> Thoughts -> Post).
+   - "back" ("up"):    slides down (Post -> Thoughts -> Home).
+   - "right":          slides left to reveal Pinboard on the right (Home -> Pinboard).
+   - "left":           slides right to return Home on the left (Pinboard -> Home). */
 
 @view-transition {
     navigation: auto;
@@ -282,6 +317,22 @@ body.home.has-gesture {
         animation-name: slide-in-down;
     }
 
+    html.vt-right::view-transition-old(root) {
+        animation-name: slide-out-left;
+    }
+
+    html.vt-right::view-transition-new(root) {
+        animation-name: slide-in-right;
+    }
+
+    html.vt-left::view-transition-old(root) {
+        animation-name: slide-out-right;
+    }
+
+    html.vt-left::view-transition-new(root) {
+        animation-name: slide-in-left;
+    }
+
     html.vt-swipe::view-transition-old(root),
     html.vt-swipe::view-transition-new(root),
     html:active-view-transition-type(swipe)::view-transition-old(root),
@@ -304,18 +355,18 @@ body.home.has-gesture {
         animation: 440ms cubic-bezier(0.22, 1, 0.36, 1) both slide-out-up;
     }
 
-    .spa-ghost.is-back {
-        animation-name: slide-out-down;
-    }
+    .spa-ghost.is-back  { animation-name: slide-out-down; }
+    .spa-ghost.is-right { animation-name: slide-out-left; }
+    .spa-ghost.is-left  { animation-name: slide-out-right; }
 
     .spa-enter {
         will-change: transform;
         animation: 440ms cubic-bezier(0.22, 1, 0.36, 1) both slide-in-up;
     }
 
-    .spa-enter.is-back {
-        animation-name: slide-in-down;
-    }
+    .spa-enter.is-back  { animation-name: slide-in-down; }
+    .spa-enter.is-right { animation-name: slide-in-right; }
+    .spa-enter.is-left  { animation-name: slide-in-left; }
 
     .spa-ghost.is-swipe,
     .spa-enter.is-swipe {
@@ -324,7 +375,11 @@ body.home.has-gesture {
     }
 }
 
-@keyframes slide-out-up   { to   { transform: translateY(-100%); } }
-@keyframes slide-in-up    { from { transform: translateY(100%); } }
-@keyframes slide-out-down { to   { transform: translateY(100%); } }
-@keyframes slide-in-down  { from { transform: translateY(-100%); } }
+@keyframes slide-out-up    { to   { transform: translateY(-100%); } }
+@keyframes slide-in-up     { from { transform: translateY(100%); } }
+@keyframes slide-out-down  { to   { transform: translateY(100%); } }
+@keyframes slide-in-down   { from { transform: translateY(-100%); } }
+@keyframes slide-out-left  { to   { transform: translateX(-100%); } }
+@keyframes slide-in-right  { from { transform: translateX(100%); } }
+@keyframes slide-out-right { to   { transform: translateX(100%); } }
+@keyframes slide-in-left   { from { transform: translateX(-100%); } }
