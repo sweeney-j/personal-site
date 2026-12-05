@@ -4,7 +4,7 @@
    Sonderlina. Self-hosted Latin subset; the system stack is the fallback while it loads. */
 @font-face {
     font-family: "Instrument Sans";
-    src: url("/assets/fonts/instrument-sans-latin-400-normal.woff2") format("woff2");
+    src: url("/assets/fonts/instrument-sans-latin-400-normal.woff2?v=2") format("woff2");
     font-weight: 400;
     font-style: normal;
     font-display: swap;
@@ -12,7 +12,7 @@
 
 @font-face {
     font-family: "Instrument Sans";
-    src: url("/assets/fonts/instrument-sans-latin-400-italic.woff2") format("woff2");
+    src: url("/assets/fonts/instrument-sans-latin-400-italic.woff2?v=2") format("woff2");
     font-weight: 400;
     font-style: italic;
     font-display: swap;
@@ -20,7 +20,7 @@
 
 @font-face {
     font-family: "Instrument Sans";
-    src: url("/assets/fonts/instrument-sans-latin-600-normal.woff2") format("woff2");
+    src: url("/assets/fonts/instrument-sans-latin-600-normal.woff2?v=2") format("woff2");
     font-weight: 600;
     font-style: normal;
     font-display: swap;
@@ -119,6 +119,9 @@ hr {
 }
 
 .crumbs a {
+    display: inline-block;
+    padding: 10px 0;
+    margin: -10px 0;
     color: var(--text);
     font-weight: 600;
     text-decoration: none;
@@ -207,6 +210,12 @@ body.pinboard.has-h-gesture {
     backface-visibility: hidden;
 }
 
+/* Tactile 1px paper seam along the incoming edge (inset so offscreen peeks cast zero line at rest). */
+.swipe-peek--from-bottom { box-shadow: inset 0  1px 0 0 var(--border); }
+.swipe-peek--from-top    { box-shadow: inset 0 -1px 0 0 var(--border); }
+.swipe-peek--from-right  { box-shadow: inset  1px 0 0 0 var(--border); }
+.swipe-peek--from-left   { box-shadow: inset -1px 0 0 0 var(--border); }
+
 .swipe-peek.is-settling {
     transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -254,19 +263,101 @@ body.pinboard.has-h-gesture {
     margin: -12px 0;
     color: var(--muted);
     text-decoration: none;
+    transition: color 160ms ease;
 }
 
 .home-footer a:hover {
     color: var(--text);
 }
 
-/* One-time hint: the word rises a little, twice. */
-.home-next.is-hinting {
-    animation: home-hint 1.4s cubic-bezier(0.37, 0, 0.63, 1) 2;
+/* Swiss typographic spatial bearings in native Instrument Sans (zero SVG):
+   ↓ Thoughts (below), → Pinboard (right), ↑ Home from Thoughts, ← Home from Pinboard.
+   Scoped to .thoughts-stack / .pinboard-stack so .swipe-peek previews match post-swap 1:1. */
+.home-next::after,
+.home-right::after,
+.thoughts-stack .crumbs a[href="/"]::before,
+.pinboard-stack .crumbs a[href="/"]::before {
+    display: inline-block;
+    font-weight: 400;
+    font-size: 0.92em;
+    letter-spacing: 0;
+    color: #9CA3AF;
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms ease, opacity 180ms ease;
 }
 
-@keyframes home-hint {
-    50% { transform: translateY(-6px); }
+.home-next::after {
+    content: "\2193";
+    content: "\2193" / "";
+    margin-left: 0.36em;
+}
+
+.home-right::after {
+    content: "\2192";
+    content: "\2192" / "";
+    margin-left: 0.36em;
+}
+
+.thoughts-stack .crumbs a[href="/"]::before {
+    content: "\2191";
+    content: "\2191" / "";
+    margin-right: 0.38em;
+}
+
+.pinboard-stack .crumbs a[href="/"]::before {
+    content: "\2190";
+    content: "\2190" / "";
+    margin-right: 0.38em;
+}
+
+/* Dim ↑ on Thoughts when scrolled down (top-of-page return gesture disarmed). */
+body.thoughts:not(.has-gesture):not(.at-top) .thoughts-stack .crumbs a[href="/"]::before {
+    opacity: 0.4;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .home-next:hover::after,
+    .home-next:focus-visible::after {
+        color: var(--text);
+        transform: translate3d(0, 2.5px, 0);
+    }
+
+    .home-right:hover::after,
+    .home-right:focus-visible::after {
+        color: var(--text);
+        transform: translate3d(2.5px, 0, 0);
+    }
+
+    .thoughts-stack .crumbs a[href="/"]:hover::before,
+    .thoughts-stack .crumbs a[href="/"]:focus-visible::before {
+        color: var(--text);
+        opacity: 1;
+        transform: translate3d(0, -2.5px, 0);
+    }
+
+    .pinboard-stack .crumbs a[href="/"]:hover::before,
+    .pinboard-stack .crumbs a[href="/"]:focus-visible::before {
+        color: var(--text);
+        transform: translate3d(-2.5px, 0, 0);
+    }
+
+    /* Once-per-session dual-axis glyph hint: nudges ↓ and → along their spatial axes. */
+    .home-footer.is-hinting .home-next::after {
+        animation: glyph-nudge-y 900ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+    }
+
+    .home-footer.is-hinting .home-right::after {
+        animation: glyph-nudge-x 900ms cubic-bezier(0.22, 1, 0.36, 1) 160ms 1;
+    }
+}
+
+@keyframes glyph-nudge-y {
+    0%, 100% { transform: translate3d(0, 0, 0); color: #9CA3AF; }
+    38%      { transform: translate3d(0, 3.5px, 0); color: var(--muted); }
+}
+
+@keyframes glyph-nudge-x {
+    0%, 100% { transform: translate3d(0, 0, 0); color: #9CA3AF; }
+    38%      { transform: translate3d(3.5px, 0, 0); color: var(--muted); }
 }
 
 /* 2D spatial page transitions (see scripts/transitions.js):

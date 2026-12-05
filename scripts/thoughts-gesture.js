@@ -3,8 +3,8 @@
 
 (function () {
     function initThoughtsGesture() {
-        const stack = document.querySelector('.thoughts-stack');
-        const posts = document.querySelector('.posts');
+        const stack = document.querySelector('body.thoughts > .thoughts-stack');
+        const posts = stack && stack.querySelector('.posts');
         if (!stack || !posts) return;
 
         const TARGET = '/';
@@ -78,7 +78,7 @@
             const homeStack = doc && doc.querySelector('.home-stack');
             if (!homeStack) return;
             peek = document.createElement('div');
-            peek.className = 'swipe-peek';
+            peek.className = 'swipe-peek swipe-peek--from-top';
             peek.setAttribute('aria-hidden', 'true');
             peek.appendChild(homeStack.cloneNode(true));
             document.body.appendChild(peek);
@@ -361,6 +361,19 @@
             }
             wheelTimer = setTimeout(wheelReset, 180);
         }, on({ passive: true }));
+
+        // ---- Keyboard ----
+
+        addEventListener('keydown', (event) => {
+            if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+            const el = event.target;
+            if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+            if (blocked()) return;
+            if (['ArrowUp', 'k'].includes(event.key)) {
+                event.preventDefault();
+                go(false);
+            }
+        }, on());
 
         // ---- Lifecycle ----
 

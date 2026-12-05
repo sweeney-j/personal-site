@@ -7,10 +7,11 @@
 
 (function () {
     function initHomeGesture() {
-        const stack = document.querySelector('.home-stack');
-        const intro = document.querySelector('.home-intro');
-        const link = document.querySelector('.home-next');
-        if (!stack || !intro || !link) return;
+        const stack = document.querySelector('body.home > .home-stack');
+        if (!stack) return;
+        const intro = stack.querySelector('.home-intro');
+        const link = stack.querySelector('.home-next');
+        if (!intro || !link) return;
 
         const THOUGHTS = link.getAttribute('href') || '/thoughts/';
         const rightLink = document.querySelector('.home-right');
@@ -84,7 +85,7 @@
                 const nextY = docY && docY.querySelector('.thoughts-stack');
                 if (nextY) {
                     peekY = document.createElement('div');
-                    peekY.className = 'swipe-peek';
+                    peekY.className = 'swipe-peek swipe-peek--from-bottom';
                     peekY.setAttribute('aria-hidden', 'true');
                     peekY.appendChild(nextY.cloneNode(true));
                     document.body.appendChild(peekY);
@@ -98,7 +99,7 @@
                 const nextX = docX && docX.querySelector('.pinboard-stack');
                 if (nextX) {
                     peekX = document.createElement('div');
-                    peekX.className = 'swipe-peek';
+                    peekX.className = 'swipe-peek swipe-peek--from-right';
                     peekX.setAttribute('aria-hidden', 'true');
                     peekX.appendChild(nextX.cloneNode(true));
                     document.body.appendChild(peekX);
@@ -456,22 +457,27 @@
             }
         }, on());
 
-        // ---- Hint (once per session) ----
+        // ---- Hint (once per session: subtle dual-axis arrow nudge) ----
 
+        const footer = document.querySelector('.home-footer');
         let hintTimer = 0;
+        let hintCleanupTimer = 0;
 
         function cancelHint() {
             clearTimeout(hintTimer);
+            clearTimeout(hintCleanupTimer);
             hintTimer = 0;
+            hintCleanupTimer = 0;
+            if (footer) footer.classList.remove('is-hinting');
         }
 
-        if (!session('hinted') && !reducedMotion.matches) {
+        if (footer && !session('hinted') && !reducedMotion.matches) {
             hintTimer = setTimeout(() => {
                 if (locked || (sig && sig.aborted)) return;
                 session('hinted', '1');
-                link.classList.add('is-hinting');
-                link.addEventListener('animationend', () => link.classList.remove('is-hinting'), { once: true });
-            }, 2400);
+                footer.classList.add('is-hinting');
+                hintCleanupTimer = setTimeout(() => footer.classList.remove('is-hinting'), 1150);
+            }, 1800);
         }
         addEventListener('touchstart', cancelHint, on({ passive: true }));
         addEventListener('pointerdown', cancelHint, on({ passive: true }));
@@ -510,7 +516,6 @@
             if (!event.persisted) return;
             reset();
             cancelHint();
-            link.classList.remove('is-hinting');
             disarmWheel(DISARM_MAX);
             updateTouchAction();
         }, on());

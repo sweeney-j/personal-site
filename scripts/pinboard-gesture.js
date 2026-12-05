@@ -4,7 +4,7 @@
 
 (function () {
     function initPinboardGesture() {
-        const stack = document.querySelector('.pinboard-stack');
+        const stack = document.querySelector('body.pinboard > .pinboard-stack');
         if (!stack) return;
 
         const TARGET = '/';
@@ -55,7 +55,7 @@
             const homeStack = doc && doc.querySelector('.home-stack');
             if (!homeStack) return;
             peek = document.createElement('div');
-            peek.className = 'swipe-peek';
+            peek.className = 'swipe-peek swipe-peek--from-left';
             peek.setAttribute('aria-hidden', 'true');
             peek.appendChild(homeStack.cloneNode(true));
             document.body.appendChild(peek);
