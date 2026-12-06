@@ -115,15 +115,20 @@
                 peek.style.transition = '';
                 peek.classList.add('is-settling');
                 const p = peek;
-                p.addEventListener('transitionend', () => {
+                const onSettle = (event) => {
+                    if (event.target !== p || event.propertyName !== 'transform') return;
+                    p.removeEventListener('transitionend', onSettle);
                     if (peek === p) p.classList.remove('is-settling');
-                }, { once: true });
+                };
+                p.addEventListener('transitionend', onSettle);
             }
             setPositions(0);
         }
 
         stack.addEventListener('transitionend', (event) => {
-            if (event.target === stack) stack.classList.remove('is-settling');
+            if (event.target === stack && event.propertyName === 'transform') {
+                stack.classList.remove('is-settling');
+            }
         }, on());
 
         function reset() {
@@ -170,9 +175,9 @@
             peek.classList.remove('is-settling');
 
             const frac = rem / H;
-            const baseDur = Math.round(210 + 170 * frac);   // 210..380ms
+            const baseDur = Math.round(240 + 180 * frac);   // 240..420ms
             const dur = v > 0.5
-                ? Math.round(Math.min(baseDur, Math.max(170, (rem / v) * 1.3)))
+                ? Math.round(Math.min(baseDur, Math.max(250, (rem / v) * 1.3)))
                 : baseDur;
             const slope = (v * dur) / rem;
             const y1 = Math.min(0.92, Math.max(0.32, slope * 0.2));
@@ -187,10 +192,14 @@
             const finish = () => {
                 if (done || (sig && sig.aborted)) return;
                 done = true;
+                peek.removeEventListener('transitionend', onEnd);
                 window.spaNavigate(TARGET, { instant: true, back: true });
             };
-            peek.addEventListener('transitionend', finish, { once: true });
-            setTimeout(finish, dur + 35);
+            const onEnd = (event) => {
+                if (event.target === peek && event.propertyName === 'transform') finish();
+            };
+            peek.addEventListener('transitionend', onEnd);
+            setTimeout(finish, dur + 40);
         }
 
         document.addEventListener('click', (event) => {

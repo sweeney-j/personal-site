@@ -167,9 +167,12 @@
                 if (!p) continue;
                 p.style.transition = '';
                 p.classList.add('is-settling');
-                p.addEventListener('transitionend', () => {
+                const onSettle = (event) => {
+                    if (event.target !== p || event.propertyName !== 'transform') return;
+                    p.removeEventListener('transitionend', onSettle);
                     p.classList.remove('is-settling');
-                }, { once: true });
+                };
+                p.addEventListener('transitionend', onSettle);
             }
             stack.style.transform = '';
             if (peekY) peekY.style.transform = `translate3d(0, ${peekH}px, 0)`;
@@ -177,7 +180,9 @@
         }
 
         stack.addEventListener('transitionend', (event) => {
-            if (event.target === stack) stack.classList.remove('is-settling');
+            if (event.target === stack && event.propertyName === 'transform') {
+                stack.classList.remove('is-settling');
+            }
         }, on());
 
         function reset() {
@@ -238,9 +243,12 @@
             peek.classList.remove('is-settling');
 
             const frac = rem / span;
-            const baseDur = Math.round(210 + 170 * frac);   // 210..380ms
+            const minDur = isY ? 250 : 180;
+            const baseDur = isY
+                ? Math.round(240 + 180 * frac)   // 240..420ms (matches taller vertical travel)
+                : Math.round(210 + 170 * frac);  // 210..380ms
             const dur = v > 0.5
-                ? Math.round(Math.min(baseDur, Math.max(170, (rem / v) * 1.3)))
+                ? Math.round(Math.min(baseDur, Math.max(minDur, (rem / v) * 1.3)))
                 : baseDur;
             const slope = (v * dur) / rem;
             const y1 = Math.min(0.92, Math.max(0.32, slope * 0.2));
@@ -257,10 +265,14 @@
             const finish = () => {
                 if (done || (sig && sig.aborted)) return;
                 done = true;
+                peek.removeEventListener('transitionend', onEnd);
                 window.spaNavigate(target, { instant: true, dir });
             };
-            peek.addEventListener('transitionend', finish, { once: true });
-            setTimeout(finish, dur + 35);
+            const onEnd = (event) => {
+                if (event.target === peek && event.propertyName === 'transform') finish();
+            };
+            peek.addEventListener('transitionend', onEnd);
+            setTimeout(finish, dur + 40);
         }
 
         let suppressClickUntil = 0;
