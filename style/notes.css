@@ -31,8 +31,9 @@ body.thoughts.at-top {
 
 .season {
     margin: 40px 0 12px;
+    font-family: "Courier New", Courier, monospace;
     font-size: 13px;
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--muted);
@@ -47,7 +48,7 @@ body.thoughts.at-top {
 }
 
 .post a {
-    font-weight: 600;
+    font-weight: 700;
     text-decoration: none;
 }
 
@@ -73,9 +74,10 @@ article h1 {
 }
 
 .post-date {
-    margin: 4px 0 32px;
+    margin: 6px 0 32px;
     color: var(--muted);
-    font-size: 15px;
+    font-family: "Courier New", Courier, monospace;
+    font-size: 14px;
 }
 
 article h2 {
@@ -92,7 +94,7 @@ article code {
     padding: 2px 5px;
     border-radius: 4px;
     background: var(--border);
-    font-family: ui-monospace, Menlo, Monaco, monospace;
+    font-family: "Courier New", Courier, monospace;
     font-size: 0.9em;
 }
 

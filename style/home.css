@@ -1,31 +1,5 @@
 @import '/style/color-scheme.css';
 
-/* Instrument Sans (SIL OFL 1.1, see /assets/fonts/OFL.txt): a free neo-grotesk close to
-   Sonderlina. Self-hosted Latin subset; the system stack is the fallback while it loads. */
-@font-face {
-    font-family: "Instrument Sans";
-    src: url("/assets/fonts/instrument-sans-latin-400-normal.woff2?v=2") format("woff2");
-    font-weight: 400;
-    font-style: normal;
-    font-display: swap;
-}
-
-@font-face {
-    font-family: "Instrument Sans";
-    src: url("/assets/fonts/instrument-sans-latin-400-italic.woff2?v=2") format("woff2");
-    font-weight: 400;
-    font-style: italic;
-    font-display: swap;
-}
-
-@font-face {
-    font-family: "Instrument Sans";
-    src: url("/assets/fonts/instrument-sans-latin-600-normal.woff2?v=2") format("woff2");
-    font-weight: 600;
-    font-style: normal;
-    font-display: swap;
-}
-
 html {
     overflow-x: clip;
 }
@@ -49,7 +23,7 @@ body {
     overflow-x: clip;
     background: var(--background);
     color: var(--text);
-    font: 400 17px/1.65 "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    font: 400 17px/1.65 "Times New Roman", Times, serif;
     font-kerning: normal;
     -webkit-font-smoothing: antialiased;
 }
@@ -58,24 +32,16 @@ body {
     max-width: 620px;
     margin: 0 auto;
     padding: 56px 0;
-    /* Instrument Sans is tightly spaced. Set here rather than on body so the post-theme
-       ASCII art (outside .content) keeps its exact character grid. */
-    letter-spacing: 0.005em;
 }
 
 h1, h2, h3 {
     line-height: 1.25;
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: 0;
 }
 
-h1 {
-    letter-spacing: -0.01em;
-}
-
-/* Only 400 and 600 are shipped; map bold to 600 instead of a synthesized 700. */
 b, strong {
-    font-weight: 600;
+    font-weight: 700;
 }
 
 a {
@@ -115,7 +81,8 @@ hr {
     gap: 10px;
     align-items: baseline;
     margin-bottom: 48px;
-    font-size: 17px;
+    font-family: "Courier New", Courier, monospace;
+    font-size: 15px;
 }
 
 .crumbs a {
@@ -130,7 +97,7 @@ hr {
 
 .crumbs [aria-current] {
     color: var(--text);
-    font-weight: 600;
+    font-weight: 700;
     transition: color 160ms ease;
 }
 
@@ -143,7 +110,7 @@ hr {
 .crumbs a.is-target,
 .crumbs.is-heading-home a[href="/"] {
     color: var(--text);
-    font-weight: 600;
+    font-weight: 700;
 }
 
 .crumbs span[aria-hidden] {
@@ -267,6 +234,7 @@ body.pinboard.has-h-gesture {
     width: 100%;
     padding: 24px 0 32px;
     padding-bottom: max(32px, calc(env(safe-area-inset-bottom) + 20px));
+    font-family: "Courier New", Courier, monospace;
     font-size: 15px;
 }
 
@@ -286,7 +254,7 @@ body.pinboard.has-h-gesture {
 
 .home-footer a.is-target {
     color: var(--text);
-    font-weight: 600;
+    font-weight: 700;
 }
 
 /* Swiss typographic spatial bearings in native Instrument Sans (zero SVG):

@@ -569,10 +569,6 @@
         document.querySelectorAll('script[src]').forEach((s) => {
             loadedResidentScripts.add(styleKey(s.src));
         });
-        if (document.fonts && document.fonts.load) {
-            document.fonts.load('400 17px "Instrument Sans"');
-            document.fonts.load('600 17px "Instrument Sans"');
-        }
         scheduleNeighborPrefetches();
     };
 
