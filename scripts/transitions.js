@@ -242,6 +242,15 @@
         syncMeta('meta[property="og:title"]', 'content', { property: 'og:title' });
         syncMeta('meta[property="og:description"]', 'content', { property: 'og:description' });
         syncMeta('meta[property="og:url"]', 'content', { property: 'og:url' });
+
+        // Re-bind <link rel="icon"> after pushState so Safari/WebKit updates its per-URL
+        // favicon cache for /thoughts/ and /pinboard/ instead of reverting to an older cached icon.
+        const nextIcons = Array.from(doc.head.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]'));
+        if (nextIcons.length) {
+            document.head.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]')
+                .forEach((el) => el.remove());
+            nextIcons.forEach((el) => document.head.appendChild(el.cloneNode(true)));
+        }
     }
 
     function getPageScripts(doc) {
