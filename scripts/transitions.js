@@ -201,42 +201,66 @@
         });
     }
 
-    function iconBaseFor(input) {
+    const ROOM_ICON_CACHE = new Map();
+
+    function roomFor(input) {
         const p = canonPath(input);
-        if (p === '/pinboard/') return '/icon-pinboard';
-        if (p.startsWith('/thoughts')) return '/icon-thoughts';
-        return '/icon-home';
+        if (p === '/pinboard/') return 'pinboard';
+        if (p.startsWith('/thoughts')) return 'thoughts';
+        return 'home';
+    }
+
+    function roundedRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+    }
+
+    // Generates a 64x64 data:image/png URI in memory for each room so tab icon updates
+    // bypass HTTP caches, Safari's Favicon.db disk cache, and async network races.
+    function roomIconDataUrl(room) {
+        if (ROOM_ICON_CACHE.has(room)) return ROOM_ICON_CACHE.get(room);
+        const canvas = document.createElement('canvas');
+        canvas.width = 64;
+        canvas.height = 64;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return `/icon-${room}.png?v=20`;
+        ctx.scale(2, 2);
+
+        roundedRect(ctx, 1.5, 1.5, 29, 29, 7);
+        ctx.fillStyle = '#FAFAFA';
+        ctx.fill();
+        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = '#D4D7DD';
+        ctx.stroke();
+
+        for (const [key, x, y] of [['home', 7, 7], ['pinboard', 17.2, 7], ['thoughts', 7, 17.2]]) {
+            roundedRect(ctx, x, y, 7.8, 7.8, 1.8);
+            ctx.fillStyle = key === room ? '#1A1A1A' : '#B8BEC7';
+            ctx.fill();
+        }
+
+        const url = canvas.toDataURL('image/png');
+        ROOM_ICON_CACHE.set(room, url);
+        return url;
     }
 
     function applyRoomFavicon(input) {
-        const base = iconBaseFor(input);
-        const wantPng = `${base}.png`;
-        const wantSvg = `${base}.svg`;
-        const existing = Array.from(
-            document.head.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"]')
-        );
-        if (
-            existing.length === 2 &&
-            existing[0].getAttribute('href') === wantPng &&
-            existing[1].getAttribute('href') === wantSvg
-        ) {
-            return;
-        }
-        existing.forEach((el) => el.remove());
+        const room = roomFor(input);
+        document.head.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"]')
+            .forEach((el) => el.remove());
 
-        const png = document.createElement('link');
-        png.rel = 'icon';
-        png.type = 'image/png';
-        png.sizes = '64x64';
-        png.href = wantPng;
-
-        const svg = document.createElement('link');
-        svg.rel = 'icon';
-        svg.type = 'image/svg+xml';
-        svg.setAttribute('sizes', 'any');
-        svg.href = wantSvg;
-
-        document.head.append(png, svg);
+        const icon = document.createElement('link');
+        icon.rel = 'icon';
+        icon.type = 'image/png';
+        icon.sizes = '64x64';
+        icon.dataset.room = room;
+        icon.href = roomIconDataUrl(room);
+        document.head.appendChild(icon);
     }
 
     // ---- Prefetching & HTML Cache ----
@@ -279,10 +303,6 @@
             prefetch('/');
         }
         idle(() => {
-            ['/icon-home', '/icon-pinboard', '/icon-thoughts'].forEach((b) => {
-                new Image().src = `${b}.png`;
-                new Image().src = `${b}.svg`;
-            });
             if (here === '/thoughts/') {
                 Array.from(document.querySelectorAll('.posts a[href^="/thoughts/"]'))
                     .slice(0, 5)
@@ -449,6 +469,7 @@
     }
 
     function finalizeSwap() {
+        requestAnimationFrame(() => applyRoomFavicon(currentPath));
         launch();
         scheduleNeighborPrefetches();
     }
@@ -635,6 +656,10 @@
     window.addEventListener('popstate', (event) => {
         const restoreY = (event.state && typeof event.state.scrollY === 'number') ? event.state.scrollY : 0;
         performNavigation(location.href, { push: false, scrollY: restoreY });
+    });
+
+    window.addEventListener('pageshow', () => {
+        applyRoomFavicon(location.href);
     });
 
     const boot = () => {
