@@ -124,8 +124,8 @@ hr {
 }
 
 
-/* Home page: just the intro, centered in the screen, with a footer link to Thoughts.
-   .home-stack is what follows the finger when swiping up (scripts/home-gesture.js). */
+/* Spatial rooms (.home-stack, .thoughts-stack, .pinboard-stack) follow the finger during
+   2D gestures (scripts/gestures.js). */
 
 html:has(body.home),
 body.home,
@@ -134,8 +134,8 @@ body.pinboard {
     overscroll-behavior: none;
 }
 
-/* Set by home-gesture.js while the page doesn't scroll: vertical & horizontal single-finger
-   swipes go to the script, while two-finger pinch-zoom stays native. */
+/* Set by gestures.js while the page doesn't scroll: single-finger spatial swipes go to
+   the script, while two-finger pinch-zoom stays native. */
 body.home.has-gesture {
     touch-action: pinch-zoom;
 }
@@ -144,35 +144,38 @@ body.pinboard.has-h-gesture {
     touch-action: pan-y pinch-zoom;
 }
 
-.home-stack {
-    display: flex;
-    flex-direction: column;
-    min-height: 100vh;
-    min-height: 100svh;
-}
-
+.home-stack,
+.thoughts-stack,
 .pinboard-stack {
     min-height: 100vh;
     min-height: 100svh;
     box-sizing: border-box;
 }
 
+.home-stack {
+    display: flex;
+    flex-direction: column;
+}
+
 .home-stack.is-gpu,
 .thoughts-stack.is-gpu,
 .pinboard-stack.is-gpu,
 .home-stack.is-dragging,
+.thoughts-stack.is-dragging,
 .pinboard-stack.is-dragging {
     will-change: transform;
     backface-visibility: hidden;
 }
 
 .home-stack.is-settling,
-.pinboard-stack.is-settling {
-    transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+.thoughts-stack.is-settling,
+.pinboard-stack.is-settling,
+.swipe-peek.is-settling {
+    transition: transform 360ms var(--ease-out);
 }
 
 /* Live interactive preview of the destination screen attached to the current screen
-   during a touch swipe (scripts/home-gesture.js, thoughts-gesture.js, pinboard-gesture.js). */
+   during a touch swipe (scripts/gestures.js). */
 .swipe-peek {
     position: fixed;
     top: 0;
@@ -196,10 +199,6 @@ body.pinboard.has-h-gesture {
 .swipe-peek--from-top    { box-shadow: inset 0 -1px 0 0 var(--border); }
 .swipe-peek--from-right  { box-shadow: inset  1px 0 0 0 var(--border); }
 .swipe-peek--from-left   { box-shadow: inset -1px 0 0 0 var(--border); }
-
-.swipe-peek.is-settling {
-    transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
-}
 
 .home-intro {
     flex: 1;
@@ -257,7 +256,7 @@ body.pinboard.has-h-gesture {
     font-weight: 700;
 }
 
-/* Swiss typographic spatial bearings in native Instrument Sans (zero SVG):
+/* Swiss typographic spatial bearings in Courier New (zero SVG):
    ↓ Thoughts (below), → Pinboard (right), ↑ Home from Thoughts, ← Home from Pinboard.
    Scoped to .thoughts-stack / .pinboard-stack so .swipe-peek previews match post-swap 1:1. */
 .home-next::after,
@@ -269,7 +268,7 @@ body.pinboard.has-h-gesture {
     font-size: 0.92em;
     letter-spacing: 0;
     color: #9CA3AF;
-    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms ease, opacity 180ms ease;
+    transition: transform 220ms var(--ease-out), color 160ms ease, opacity 180ms ease;
 }
 
 .home-next::after {
@@ -333,11 +332,11 @@ body.thoughts:not(.has-gesture):not(.at-top) .thoughts-stack .crumbs a[href="/"]
 
     /* Once-per-session dual-axis glyph hint: nudges ↓ and → along their spatial axes. */
     .home-footer.is-hinting .home-next::after {
-        animation: glyph-nudge-y 900ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+        animation: glyph-nudge-y 900ms var(--ease-out) 1;
     }
 
     .home-footer.is-hinting .home-right::after {
-        animation: glyph-nudge-x 900ms cubic-bezier(0.22, 1, 0.36, 1) 160ms 1;
+        animation: glyph-nudge-x 900ms var(--ease-out) 160ms 1;
     }
 }
 
@@ -376,7 +375,7 @@ body.thoughts:not(.has-gesture):not(.at-top) .thoughts-stack .crumbs a[href="/"]
     ::view-transition-old(root),
     ::view-transition-new(root) {
         animation-duration: 440ms;
-        animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+        animation-timing-function: var(--ease-out);
         animation-fill-mode: both;
         will-change: transform;
     }
@@ -420,7 +419,6 @@ body.thoughts:not(.has-gesture):not(.at-top) .thoughts-stack .crumbs a[href="/"]
     html:active-view-transition-type(swipe)::view-transition-old(root),
     html:active-view-transition-type(swipe)::view-transition-new(root) {
         animation-duration: 380ms;
-        animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     /* Fallback slide animation for browsers without document.startViewTransition. */
@@ -434,7 +432,7 @@ body.thoughts:not(.has-gesture):not(.at-top) .thoughts-stack .crumbs a[href="/"]
         pointer-events: none;
         z-index: 10;
         will-change: transform;
-        animation: 440ms cubic-bezier(0.22, 1, 0.36, 1) both slide-out-up;
+        animation: 440ms var(--ease-out) both slide-out-up;
     }
 
     .spa-ghost.is-back  { animation-name: slide-out-down; }
@@ -443,7 +441,7 @@ body.thoughts:not(.has-gesture):not(.at-top) .thoughts-stack .crumbs a[href="/"]
 
     .spa-enter {
         will-change: transform;
-        animation: 440ms cubic-bezier(0.22, 1, 0.36, 1) both slide-in-up;
+        animation: 440ms var(--ease-out) both slide-in-up;
     }
 
     .spa-enter.is-back  { animation-name: slide-in-down; }
@@ -453,7 +451,6 @@ body.thoughts:not(.has-gesture):not(.at-top) .thoughts-stack .crumbs a[href="/"]
     .spa-ghost.is-swipe,
     .spa-enter.is-swipe {
         animation-duration: 380ms;
-        animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
     }
 }
 
