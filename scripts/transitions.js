@@ -160,10 +160,48 @@
         });
     }
 
+    function iconBaseFor(input) {
+        const p = canonPath(input);
+        if (p === '/pinboard/') return '/icon-pinboard';
+        if (p.startsWith('/thoughts')) return '/icon-thoughts';
+        return '/icon-home';
+    }
+
+    function applyRoomFavicon(input) {
+        const base = iconBaseFor(input);
+        const wantPng = `${base}.png`;
+        const wantSvg = `${base}.svg`;
+        const existing = Array.from(
+            document.head.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"]')
+        );
+        if (
+            existing.length === 2 &&
+            existing[0].getAttribute('href') === wantPng &&
+            existing[1].getAttribute('href') === wantSvg
+        ) {
+            return;
+        }
+        existing.forEach((el) => el.remove());
+
+        const png = document.createElement('link');
+        png.rel = 'icon';
+        png.type = 'image/png';
+        png.sizes = '64x64';
+        png.href = wantPng;
+
+        const svg = document.createElement('link');
+        svg.rel = 'icon';
+        svg.type = 'image/svg+xml';
+        svg.setAttribute('sizes', 'any');
+        svg.href = wantSvg;
+
+        document.head.append(png, svg);
+    }
+
     function prefetch(url) {
         const key = canonPath(url);
         if (pageCache.has(key)) return pageCache.get(key);
-        const promise = fetch(key, { credentials: 'same-origin' })
+        const promise = fetch(key, { credentials: 'same-origin', cache: 'no-cache' })
             .then((res) => {
                 if (!res.ok && res.status !== 404) return null;
                 const ct = res.headers.get('content-type') || '';
@@ -203,6 +241,10 @@
             prefetch('/');
         }
         idle(() => {
+            ['/icon-home', '/icon-pinboard', '/icon-thoughts'].forEach((b) => {
+                new Image().src = `${b}.png`;
+                new Image().src = `${b}.svg`;
+            });
             if (here === '/thoughts/') {
                 const postLinks = Array.from(document.querySelectorAll('.posts a[href^="/thoughts/"]')).slice(0, 5);
                 postLinks.forEach((a) => prefetch(a.getAttribute('href')));
@@ -243,14 +285,7 @@
         syncMeta('meta[property="og:description"]', 'content', { property: 'og:description' });
         syncMeta('meta[property="og:url"]', 'content', { property: 'og:url' });
 
-        // Re-bind <link rel="icon"> after pushState so Safari/WebKit updates its per-URL
-        // favicon cache for /thoughts/ and /pinboard/ instead of reverting to an older cached icon.
-        const nextIcons = Array.from(doc.head.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]'));
-        if (nextIcons.length) {
-            document.head.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]')
-                .forEach((el) => el.remove());
-            nextIcons.forEach((el) => document.head.appendChild(el.cloneNode(true)));
-        }
+        applyRoomFavicon(currentPath);
     }
 
     function getPageScripts(doc) {
@@ -572,6 +607,7 @@
                 history.replaceState({ spa: true, scrollY: window.scrollY }, '');
             }
         } catch (e) { /* ignore */ }
+        applyRoomFavicon(location.href);
         document.head.querySelectorAll('link[rel="stylesheet"]').forEach((l) => {
             loadedHeadStyles.add(styleKey(l.href));
         });

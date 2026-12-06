@@ -132,7 +132,8 @@ function redirectPage(target) {
 <head>
     <meta charset="UTF-8">
     <title>Moved – Jed Sweeney</title>
-    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="icon" href="/icon-thoughts.png" type="image/png" sizes="64x64">
+    <link rel="icon" href="/icon-thoughts.svg" type="image/svg+xml" sizes="any">
     <link rel="canonical" href="${SITE}${url}">
     <meta http-equiv="refresh" content="0; url=${url}">
 </head>
